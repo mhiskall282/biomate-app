@@ -1,4 +1,6 @@
 // Reads configuration from the environment once. Secrets are never logged.
+import path from 'node:path';
+
 function int(value, fallback) {
   const n = Number.parseInt(value ?? '', 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -15,6 +17,7 @@ export function loadConfig(env = process.env) {
     youtubeApiKey: env.YOUTUBE_API_KEY?.trim() || '',
     aiRequestsPer15MinPerIp: int(env.AI_REQUESTS_PER_15_MIN_PER_IP, 30),
     dailyAiRequestLimit: int(env.DAILY_AI_REQUEST_LIMIT, 2000),
-    webDistDir: env.WEB_DIST_DIR?.trim() || '',
+    // Resolved to an absolute path: res.sendFile rejects relative paths.
+    webDistDir: env.WEB_DIST_DIR?.trim() ? path.resolve(env.WEB_DIST_DIR.trim()) : '',
   };
 }

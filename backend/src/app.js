@@ -24,10 +24,12 @@ const baseCsp = {
 };
 
 // The bundled HTML labs predate the PWA and use inline scripts/handlers, so only
-// /labs/* may run inline script. They load nothing from other origins.
+// /sims/* (the HTML lab simulations) may run inline script. They load nothing from other origins.
 const appHelmet = helmet({ contentSecurityPolicy: { directives: baseCsp } });
 const labsHelmet = helmet({
-  contentSecurityPolicy: { directives: { ...baseCsp, scriptSrc: ["'self'", "'unsafe-inline'"] } },
+  contentSecurityPolicy: {
+    directives: { ...baseCsp, scriptSrc: ["'self'", "'unsafe-inline'"], scriptSrcAttr: ["'unsafe-inline'"] },
+  },
 });
 
 /** Caps total AI requests per UTC day across all clients (cost ceiling). */
@@ -65,7 +67,7 @@ export function createApp({ config, providers, log = console }) {
     next();
   });
 
-  app.use((req, res, next) => (req.path.startsWith('/labs/') ? labsHelmet(req, res, next) : appHelmet(req, res, next)));
+  app.use((req, res, next) => (req.path.startsWith('/sims/') ? labsHelmet(req, res, next) : appHelmet(req, res, next)));
 
   app.get('/health', (_req, res) => {
     res.json({

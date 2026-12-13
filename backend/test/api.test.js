@@ -52,6 +52,15 @@ describe('health and security headers', () => {
     assert.equal(res.headers['access-control-allow-origin'], undefined);
   });
 
+  it('allows inline lab scripts and handlers only under /sims/', async () => {
+    const { app } = makeApp();
+    const labs = await request(app).get('/sims/x.html');
+    assert.match(labs.headers['content-security-policy'], /script-src 'self' 'unsafe-inline'/);
+    assert.match(labs.headers['content-security-policy'], /script-src-attr 'unsafe-inline'/);
+    const root = await request(app).get('/health');
+    assert.match(root.headers['content-security-policy'], /script-src-attr 'none'/);
+  });
+
   it('unknown API routes return a JSON 404', async () => {
     const { app } = makeApp();
     const res = await request(app).get('/v1/nope').expect(404);
@@ -214,6 +223,25 @@ describe('POST /v1/translate and GET /v1/videos', () => {
     assert.equal(res.body.items[0].videoId, 'x');
     assert.equal(calls.search[0], 'osmosis biology');
     await request(app).get('/v1/videos').expect(400);
+  });
+});
+
+describe('serving the PWA', () => {
+  it('serves index.html for app routes when WEB_DIST_DIR is relative', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'biomate-dist-'));
+    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>BioMate</title>');
+    const rel = path.relative(process.cwd(), dir);
+    const { providers } = stubProviders();
+    const app = createApp({ config: loadConfig({ WEB_DIST_DIR: rel }), providers, log: silent });
+    const res = await request(app).get('/topics/dna').expect(200);
+    assert.match(res.text, /<title>BioMate<\/title>/);
+    assert.equal(res.headers['cache-control'], 'no-cache');
+    await request(app).get('/missing.js').expect(404);
+    await request(app).get('/v1/unknown').expect(404);
+    fs.rmSync(dir, { recursive: true });
   });
 });
 
