@@ -1,0 +1,124 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, type Health } from '../api/client';
+import { EmptyState, PageHeader } from '../components/ui';
+import { deleteAllData } from '../data/store';
+import { useSettings, type TextSize } from '../settings';
+
+export function More() {
+  return (
+    <>
+      <PageHeader title="More" />
+      <ul className="cards">
+        <li><Link className="card card-link" to="/trials">📋 <strong>My Trials</strong><span className="muted">Saved lab results and reports</span></Link></li>
+        <li><Link className="card card-link" to="/translate">🗣️ <strong>Translate</strong><span className="muted">Twi, Fante, Ewe, Ga, Dagbani, Gurene</span></Link></li>
+        <li><Link className="card card-link" to="/identify">📷 <strong>Identify a specimen</strong><span className="muted">Photo identification with AI</span></Link></li>
+        <li><Link className="card card-link" to="/glossary">📖 <strong>Glossary</strong><span className="muted">Offline biology terms</span></Link></li>
+        <li><Link className="card card-link" to="/settings">⚙️ <strong>Settings</strong><span className="muted">Text size, contrast, your data</span></Link></li>
+      </ul>
+    </>
+  );
+}
+
+const SIZES: { value: TextSize; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'large', label: 'Large' },
+  { value: 'xlarge', label: 'Extra large' },
+];
+
+export function Settings() {
+  const { settings, update, reset } = useSettings();
+  const [health, setHealth] = useState<Health | 'unreachable'>();
+  const [confirming, setConfirming] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+
+  useEffect(() => {
+    api.health().then(setHealth).catch(() => setHealth('unreachable'));
+  }, []);
+
+  async function wipe() {
+    await deleteAllData();
+    setConfirming(false);
+    setDeleted(true);
+  }
+
+  const feature = (on: boolean | undefined) => (on ? '✅ available' : '❌ not available');
+
+  return (
+    <>
+      <PageHeader title="Settings" back={{ to: '/more', label: 'More' }} />
+      <section className="card form">
+        <fieldset>
+          <legend>Text size</legend>
+          {SIZES.map((s) => (
+            <label key={s.value} className="option">
+              <input type="radio" name="textSize" checked={settings.textSize === s.value} onChange={() => update({ textSize: s.value })} />
+              {s.label}
+            </label>
+          ))}
+        </fieldset>
+        <label className="option">
+          <input type="checkbox" checked={settings.highContrast} onChange={(e) => update({ highContrast: e.target.checked })} />
+          High contrast
+        </label>
+      </section>
+
+      <section className="card">
+        <h2>Online features</h2>
+        {health === undefined && <p className="muted">Checking…</p>}
+        {health === 'unreachable' && <p className="muted">Can&apos;t reach the BioMate server right now (you may be offline).</p>}
+        {health && health !== 'unreachable' && (
+          <ul className="list">
+            <li>AI tutor, quizzes and identification: {feature(health.features.ai)}</li>
+            <li>Translation: {feature(health.features.translate)}</li>
+            <li>Video suggestions: {feature(health.features.videos)}</li>
+          </ul>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Your data</h2>
+        <p className="muted">
+          Your progress, trials and settings are stored only on this device. Questions and photos you send for AI help are processed by the
+          BioMate server and OpenAI to produce an answer.
+        </p>
+        {deleted && <p className="success">All BioMate data on this device was deleted.</p>}
+        {confirming ? (
+          <div className="actions">
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                void wipe();
+                reset();
+              }}
+            >
+              Yes, delete everything
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
+            Delete all my data
+          </button>
+        )}
+      </section>
+      <p className="muted small">BioMate {import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</p>
+    </>
+  );
+}
+
+export function NotFound() {
+  return (
+    <>
+      <PageHeader title="Page not found" />
+      <EmptyState title="That page doesn't exist.">
+        <Link className="btn" to="/">
+          Go home
+        </Link>
+      </EmptyState>
+    </>
+  );
+}

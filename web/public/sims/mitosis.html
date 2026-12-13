@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="bridge.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+<title>BioMate — Interactive Mitosis Lab</title>
+
+<style>
+
+:root{
+    --bg:#06110d;
+    --panel:#0d2118;
+    --panel2:#10291f;
+    --border:#28553f;
+    --text:#effff5;
+    --muted:#a8c8b8;
+    --green:#63e58e;
+    --yellow:#ffd667;
+    --blue:#66d9f2;
+    --red:#ff7272;
+    --purple:#b998ff;
+    --orange:#ffad66;
+}
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    background:
+        radial-gradient(
+            circle at 50% 0%,
+            #17402c 0%,
+            #06110d 55%
+        );
+    color:var(--text);
+    font-family:
+        system-ui,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+}
+
+.app{
+    max-width:950px;
+    margin:auto;
+    padding:16px 12px 45px;
+}
+
+/* HEADER */
+
+.header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+}
+
+.header h1{
+    margin:0;
+    font-size:27px;
+}
+
+.subtitle{
+    color:var(--muted);
+    font-size:13px;
+    margin-top:4px;
+}
+
+.badge{
+    border:1px solid #397354;
+    color:var(--green);
+    border-radius:999px;
+    padding:7px 11px;
+    font-size:11px;
+    font-weight:800;
+}
+
+/* CARDS */
+
+.card{
+    margin-top:12px;
+    padding:16px;
+    border-radius:19px;
+
+    background:
+        linear-gradient(
+            180deg,
+            var(--panel2),
+            var(--panel)
+        );
+
+    border:1px solid var(--border);
+
+    box-shadow:
+        0 12px 35px #0006;
+}
+
+h2{
+    margin:0 0 7px;
+}
+
+h3{
+    margin-top:0;
+}
+
+.description{
+    color:var(--muted);
+    line-height:1.6;
+}
+
+/* MODE INDICATOR */
+
+.modeBar{
+    display:flex;
+    gap:6px;
+    overflow:auto;
+    padding:8px 0;
+}
+
+.mode{
+    flex:1;
+    min-width:100px;
+    padding:8px;
+    text-align:center;
+    border-radius:10px;
+    background:#091a13;
+    border:1px solid #244b38;
+    color:var(--muted);
+    font-size:12px;
+    font-weight:700;
+}
+
+.mode.active{
+    background:#123b27;
+    border-color:var(--green);
+    color:var(--green);
+}
+
+/* PROGRESS */
+
+.progress{
+    height:8px;
+    background:#193326;
+    border-radius:99px;
+    overflow:hidden;
+    margin:12px 0 5px;
+}
+
+.progressFill{
+    height:100%;
+    width:0%;
+    background:var(--green);
+    transition:.5s;
+}
+
+/* CELL SCENE */
+
+.cellScene{
+    height:430px;
+    position:relative;
+    overflow:hidden;
+
+    border-radius:17px;
+
+    background:
+        radial-gradient(
+            circle at 50% 50%,
+            #1a402d,
+            #07120d 72%
+        );
+
+    border:1px solid #28563f;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+#cellSvg{
+    width:100%;
+    height:100%;
+    max-width:520px;
+}
+
+/* SVG ANIMATIONS */
+
+.svgSmooth{
+    transition:
+        transform .9s cubic-bezier(.34,1.56,.64,1),
+        opacity .6s ease;
+}
+
+.chromosomeGroup{
+    transform-box:fill-box;
+    transform-origin:center;
+    transition:
+        transform 1s cubic-bezier(.34,1.56,.64,1),
+        opacity .6s ease;
+}
+
+.sisterChromatid{
+    transition:
+        transform 1s cubic-bezier(.34,1.56,.64,1),
+        opacity .5s ease;
+}
+
+.spindleGroup{
+    transition:
+        opacity .6s ease;
+}
+
+.nuclearEnvelope{
+    transition:
+        opacity .7s ease,
+        transform .7s ease;
+}
+
+.sceneLabel{
+    position:absolute;
+    left:12px;
+    right:12px;
+    bottom:12px;
+
+    padding:11px;
+
+    text-align:center;
+
+    border-radius:12px;
+
+    background:#07150fdf;
+
+    border:1px solid #28543f;
+
+    font-weight:700;
+}
+
+/* STAGE BUTTONS */
+
+.stageGrid{
+    display:grid;
+    grid-template-columns:
+        repeat(5,1fr);
+
+    gap:8px;
+
+    margin-top:14px;
+}
+
+.stageButton{
+    min-height:76px;
+
+    border-radius:13px;
+
+    border:1px solid #2b533f;
+
+    background:#091a13;
+
+    color:var(--text);
+
+    font-weight:700;
+
+    cursor:pointer;
+
+    transition:.2s;
+}
+
+.stageButton:hover{
+    transform:translateY(-2px);
+    border-color:#4e8e69;
+}
+
+.stageButton.correct{
+    border-color:var(--green);
+    background:#123a26;
+}
+
+.stageButton.wrong{
+    border-color:var(--red);
+    animation:shake .28s;
+}
+
+.stageButton.locked{
+    opacity:.45;
+}
+
+@keyframes shake{
+
+    0%{transform:translateX(0)}
+    25%{transform:translateX(-5px)}
+    50%{transform:translateX(5px)}
+    75%{transform:translateX(-5px)}
+    100%{transform:translateX(0)}
+
+}
+
+/* FEEDBACK */
+
+.feedback{
+    margin-top:12px;
+
+    padding:13px;
+
+    border-radius:12px;
+
+    background:#091812;
+
+    border:1px solid #234936;
+
+    line-height:1.55;
+
+    min-height:62px;
+}
+
+.feedback strong{
+    color:var(--green);
+}
+
+/* ENQUIRY */
+
+.enquiry{
+
+    margin-top:12px;
+
+    padding:15px;
+
+    border-radius:14px;
+
+    background:
+        linear-gradient(
+            135deg,
+            #102f23,
+            #0a1913
+        );
+
+    border-left:
+        4px solid
+        var(--yellow);
+}
+
+.enquiryTitle{
+
+    color:var(--yellow);
+
+    font-weight:800;
+
+    margin-bottom:6px;
+}
+
+.question{
+    line-height:1.55;
+}
+
+/* PREDICTION */
+
+.prediction{
+    margin-top:12px;
+    padding:14px;
+
+    border-radius:14px;
+
+    background:#0a1913;
+
+    border:1px solid #2b523d;
+}
+
+.predictionGrid{
+    display:grid;
+
+    grid-template-columns:
+        repeat(2,1fr);
+
+    gap:8px;
+
+    margin-top:10px;
+}
+
+.prediction button{
+
+    padding:12px;
+
+    border-radius:11px;
+
+    border:1px solid #315b45;
+
+    background:#10271d;
+
+    color:var(--text);
+
+    cursor:pointer;
+
+    font-weight:700;
+}
+
+.prediction button:hover{
+    border-color:var(--green);
+}
+
+.prediction button.selected{
+    border-color:var(--yellow);
+    background:#3c3212;
+}
+
+/* CONTROLS */
+
+.controls{
+
+    display:flex;
+
+    gap:8px;
+
+    flex-wrap:wrap;
+
+    margin-top:12px;
+}
+
+button.action{
+
+    border:0;
+
+    padding:11px 15px;
+
+    border-radius:11px;
+
+    background:var(--green);
+
+    color:#052013;
+
+    font-weight:800;
+
+    cursor:pointer;
+}
+
+button.secondary{
+
+    background:#173526;
+
+    color:var(--text);
+
+    border:1px solid #315b45;
+}
+
+/* COMPLETION */
+
+.complete{
+
+    display:none;
+
+    margin-top:12px;
+
+    text-align:center;
+
+    padding:23px;
+
+    border-radius:16px;
+
+    background:#123c27;
+
+    border:1px solid var(--green);
+}
+
+.complete h2{
+    color:var(--green);
+}
+
+.score{
+    font-size:30px;
+    font-weight:900;
+    color:var(--yellow);
+}
+
+/* CHALLENGE */
+
+.challenge{
+
+    display:none;
+
+    margin-top:12px;
+
+    padding:16px;
+
+    border-radius:15px;
+
+    background:
+        linear-gradient(
+            135deg,
+            #321b20,
+            #0c1712
+        );
+
+    border:1px solid #743b44;
+}
+
+.challenge h3{
+    color:var(--red);
+}
+
+/* MOBILE */
+
+@media(max-width:600px){
+
+    .header h1{
+        font-size:22px;
+    }
+
+    .stageGrid{
+        grid-template-columns:
+            repeat(5,105px);
+
+        overflow-x:auto;
+
+        padding-bottom:5px;
+    }
+
+    .cellScene{
+        height:350px;
+    }
+
+    .predictionGrid{
+        grid-template-columns:1fr;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<!-- HEADER -->
+
+<header class="header">
+
+<div>
+
+<h1>BioMate — Mitosis Lab</h1>
+
+<div class="subtitle">
+Manipulate the cell. Predict. Observe. Explain.
+</div>
+
+</div>
+
+<div class="badge">
+ENQUIRY LAB
+</div>
+
+</header>
+
+
+<!-- INTRODUCTION -->
+
+<div class="card">
+
+<h2>Reconstruct Cell Division</h2>
+
+<p class="description">
+
+Mitosis is not simply the splitting of a cell.
+Duplicated chromosomes must be condensed,
+organized, aligned and accurately separated
+before the cytoplasm divides.
+
+Your task is to reconstruct the process.
+
+</p>
+
+
+<div class="modeBar">
+
+<div id="modePredict" class="mode active">
+1. PREDICT
+</div>
+
+<div id="modeManipulate" class="mode">
+2. MANIPULATE
+</div>
+
+<div id="modeObserve" class="mode">
+3. OBSERVE
+</div>
+
+<div id="modeExplain" class="mode">
+4. EXPLAIN
+</div>
+
+</div>
+
+
+<div class="progress">
+
+<div
+id="progressFill"
+class="progressFill">
+</div>
+
+</div>
+
+</div>
+
+
+<!-- CELL -->
+
+<div class="card">
+
+<div class="cellScene">
+
+<svg
+id="cellSvg"
+viewBox="0 0 500 350"
+xmlns="http://www.w3.org/2000/svg">
+
+<defs>
+
+<filter
+id="glow"
+x="-50%"
+y="-50%"
+width="200%"
+height="200%">
+
+<feGaussianBlur
+stdDeviation="3"
+result="blur"/>
+
+<feMerge>
+
+<feMergeNode
+in="blur"/>
+
+<feMergeNode
+in="SourceGraphic"/>
+
+</feMerge>
+
+</filter>
+
+<radialGradient id="cellFill">
+
+<stop
+offset="0%"
+stop-color="#214b34"
+stop-opacity=".35"/>
+
+<stop
+offset="100%"
+stop-color="#07120d"
+stop-opacity=".05"/>
+
+</radialGradient>
+
+</defs>
+
+
+<!-- CELL MEMBRANE -->
+
+<ellipse
+id="cellMembrane"
+cx="250"
+cy="175"
+rx="190"
+ry="145"
+fill="url(#cellFill)"
+stroke="var(--green)"
+stroke-width="4"
+filter="url(#glow)"
+class="svgSmooth"/>
+
+
+<!-- SPINDLE -->
+
+<g
+id="spindleGroup"
+class="spindleGroup"
+opacity="0">
+
+<line
+x1="250"
+y1="38"
+x2="250"
+y2="312"
+stroke="var(--blue)"
+stroke-width="2"
+opacity=".6"/>
+
+<line
+x1="250"
+y1="38"
+x2="165"
+y2="175"
+stroke="var(--blue)"
+stroke-width="2"
+opacity=".65"/>
+
+<line
+x1="250"
+y1="38"
+x2="335"
+y2="175"
+stroke="var(--blue)"
+stroke-width="2"
+opacity=".65"/>
+
+<line
+x1="250"
+y1="312"
+x2="165"
+y2="175"
+stroke="var(--blue)"
+stroke-width="2"
+opacity=".65"/>
+
+<line
+x1="250"
+y1="312"
+x2="335"
+y2="175"
+stroke="var(--blue)"
+stroke-width="2"
+opacity=".65"/>
+
+
+<circle
+cx="250"
+cy="38"
+r="9"
+fill="var(--blue)"
+filter="url(#glow)"/>
+
+<circle
+cx="250"
+cy="312"
+r="9"
+fill="var(--blue)"
+filter="url(#glow)"/>
+
+</g>
+
+
+<!-- MAIN NUCLEUS -->
+
+<circle
+id="mainNucleus"
+cx="250"
+cy="175"
+r="82"
+fill="#a884ff12"
+stroke="var(--purple)"
+stroke-width="3"
+stroke-dasharray="7 5"
+class="nuclearEnvelope"/>
+
+
+<!-- DAUGHTER NUCLEI -->
+
+<circle
+id="topNucleus"
+cx="250"
+cy="100"
+r="52"
+fill="#a884ff12"
+stroke="var(--purple)"
+stroke-width="3"
+opacity="0"
+class="nuclearEnvelope"/>
+
+<circle
+id="bottomNucleus"
+cx="250"
+cy="250"
+r="52"
+fill="#a884ff12"
+stroke="var(--purple)"
+stroke-width="3"
+opacity="0"
+class="nuclearEnvelope"/>
+
+
+<!-- =========================================
+     CHROMOSOME 1
+========================================= -->
+
+<g
+id="chromosome1"
+class="chromosomeGroup">
+
+<!-- SISTER CHROMATID A -->
+
+<g
+id="chr1A"
+class="sisterChromatid">
+
+<path
+d="M -13 -25
+   Q -3 -8 -12 0
+   Q -3 8 -13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+
+<!-- SISTER CHROMATID B -->
+
+<g
+id="chr1B"
+class="sisterChromatid">
+
+<path
+d="M 13 -25
+   Q 3 -8 12 0
+   Q 3 8 13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+
+<!-- CENTROMERE -->
+
+<circle
+cx="0"
+cy="0"
+r="5"
+fill="white"/>
+
+</g>
+
+
+<!-- =========================================
+     CHROMOSOME 2
+========================================= -->
+
+<g
+id="chromosome2"
+class="chromosomeGroup">
+
+<g
+id="chr2A"
+class="sisterChromatid">
+
+<path
+d="M -13 -25
+   Q -3 -8 -12 0
+   Q -3 8 -13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+<g
+id="chr2B"
+class="sisterChromatid">
+
+<path
+d="M 13 -25
+   Q 3 -8 12 0
+   Q 3 8 13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+<circle
+cx="0"
+cy="0"
+r="5"
+fill="white"/>
+
+</g>
+
+
+<!-- =========================================
+     CHROMOSOME 3
+========================================= -->
+
+<g
+id="chromosome3"
+class="chromosomeGroup">
+
+<g
+id="chr3A"
+class="sisterChromatid">
+
+<path
+d="M -13 -25
+   Q -3 -8 -12 0
+   Q -3 8 -13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+<g
+id="chr3B"
+class="sisterChromatid">
+
+<path
+d="M 13 -25
+   Q 3 -8 12 0
+   Q 3 8 13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+<circle
+cx="0"
+cy="0"
+r="5"
+fill="white"/>
+
+</g>
+
+
+<!-- =========================================
+     CHROMOSOME 4
+========================================= -->
+
+<g
+id="chromosome4"
+class="chromosomeGroup">
+
+<g
+id="chr4A"
+class="sisterChromatid">
+
+<path
+d="M -13 -25
+   Q -3 -8 -12 0
+   Q -3 8 -13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+<g
+id="chr4B"
+class="sisterChromatid">
+
+<path
+d="M 13 -25
+   Q 3 -8 12 0
+   Q 3 8 13 25"
+
+stroke="var(--yellow)"
+stroke-width="7"
+fill="none"
+stroke-linecap="round"
+filter="url(#glow)"/>
+
+</g>
+
+<circle
+cx="0"
+cy="0"
+r="5"
+fill="white"/>
+
+</g>
+
+</svg>
+
+
+<div
+id="sceneLabel"
+class="sceneLabel">
+
+Initial cell — chromosomes are preparing for division.
+
+</div>
+
+</div>
+
+
+<!-- STAGE BUTTONS -->
+
+<div
+id="stageGrid"
+class="stageGrid">
+</div>
+
+
+<!-- FEEDBACK -->
+
+<div
+id="feedback"
+class="feedback">
+
+<strong>Predict:</strong>
+
+Which stage should happen first?
+
+Look at the cell and think about what must
+happen to DNA before it can be safely moved.
+
+</div>
+
+
+<!-- ENQUIRY -->
+
+<div class="enquiry">
+
+<div class="enquiryTitle">
+🔎 Think Like a Cell Biologist
+</div>
+
+<div
+id="question"
+class="question">
+
+Why must chromosomes become highly condensed
+before they are separated?
+
+</div>
+
+</div>
+
+
+<!-- PREDICTION -->
+
+<div
+id="prediction"
+class="prediction">
+
+<strong>
+Make your prediction before revealing the answer.
+</strong>
+
+<div class="predictionGrid">
+
+<button onclick="makePrediction('condense')">
+Chromosomes condense
+</button>
+
+<button onclick="makePrediction('duplicate')">
+Chromosomes duplicate
+</button>
+
+<button onclick="makePrediction('disappear')">
+Chromosomes disappear
+</button>
+
+<button onclick="makePrediction('split')">
+The cell immediately splits
+</button>
+
+</div>
+
+<div
+id="predictionFeedback"
+class="feedback">
+
+Choose one prediction.
+
+</div>
+
+</div>
+
+
+<!-- CONTROLS -->
+
+<div class="controls">
+
+<button
+class="action"
+onclick="showHint()">
+
+💡 Hint
+
+</button>
+
+<button
+class="action secondary"
+onclick="resetLab()">
+
+↻ Restart
+
+</button>
+
+</div>
+
+</div>
+
+
+<!-- COMPLETION -->
+
+<div
+id="complete"
+class="complete">
+
+<h2>🎉 Mitosis Completed</h2>
+
+<div
+id="score"
+class="score">
+100%
+</div>
+
+<p>
+You successfully reconstructed the sequence.
+</p>
+
+<p>
+<strong>
+Prophase → Metaphase → Anaphase
+→ Telophase → Cytokinesis
+</strong>
+</p>
+
+<p>
+The result is two daughter cells containing
+genetically equivalent chromosome sets.
+</p>
+
+</div>
+
+
+<!-- CHALLENGE -->
+
+<div
+id="challenge"
+class="challenge">
+
+<h3>🧬 Challenge: What if the spindle fails?</h3>
+
+<p>
+Imagine that spindle fibres cannot attach
+properly to the chromosomes.
+</p>
+
+<p>
+What is the most likely consequence?
+</p>
+
+<div class="predictionGrid">
+
+<button onclick="challengeAnswer('A')">
+A. All chromosomes disappear
+</button>
+
+<button onclick="challengeAnswer('B')">
+B. Chromosome distribution may become inaccurate
+</button>
+
+<button onclick="challengeAnswer('C')">
+C. DNA stops existing
+</button>
+
+<button onclick="challengeAnswer('D')">
+D. The cell automatically becomes larger
+</button>
+
+</div>
+
+<div
+id="challengeFeedback"
+class="feedback">
+
+Choose an answer.
+
+</div>
+
+</div>
+
+</div>
+
+
+<script>
+
+/* =====================================================
+   MITOSIS DATA
+===================================================== */
+
+const stages = [
+
+{
+name:"Prophase",
+
+description:
+"Chromatin condenses into visible chromosomes. The spindle begins forming and the nuclear envelope starts breaking down.",
+
+question:
+"Why does DNA become condensed into chromosomes?",
+
+answer:
+"Condensation packages the long DNA molecules into compact structures that can be moved more safely and accurately."
+},
+
+{
+name:"Metaphase",
+
+description:
+"Chromosomes align at the cell equator and spindle fibres attach to their centromere regions.",
+
+question:
+"Why must chromosomes align at the equator?",
+
+answer:
+"The alignment positions chromosomes so that sister chromatids can be separated toward opposite poles."
+},
+
+{
+name:"Anaphase",
+
+description:
+"The centromeres separate and sister chromatids move toward opposite poles. Each chromatid now becomes an individual chromosome.",
+
+question:
+"What happens to sister chromatids during anaphase?",
+
+answer:
+"They separate and move toward opposite poles, ensuring that each future daughter cell receives a chromosome copy."
+},
+
+{
+name:"Telophase",
+
+description:
+"Chromosomes arrive at opposite poles, become less condensed, and new nuclear envelopes form.",
+
+question:
+"Why do new nuclei form?",
+
+answer:
+"Each future daughter cell needs its own nucleus containing a complete chromosome complement."
+},
+
+{
+name:"Cytokinesis",
+
+description:
+"The cytoplasm divides and the cell separates into two daughter cells.",
+
+question:
+"How is cytokinesis different from mitosis?",
+
+answer:
+"Mitosis distributes the chromosomes through nuclear division, whereas cytokinesis divides the cytoplasm."
+}
+
+];
+
+
+/* =====================================================
+   VARIABLES
+===================================================== */
+
+let currentStage = 0;
+
+let score = 0;
+
+let predictionMade = false;
+
+
+/* =====================================================
+   STAGE BUTTONS
+===================================================== */
+
+const grid =
+document.getElementById("stageGrid");
+
+stages.forEach((stage,index)=>{
+
+    const button =
+    document.createElement("button");
+
+    button.className =
+    "stageButton";
+
+    button.innerHTML =
+    `<small>Stage ${index+1}</small>
+     <br>${stage.name}`;
+
+    button.onclick =
+    () => chooseStage(index,button);
+
+    grid.appendChild(button);
+
+});
+
+
+/* =====================================================
+   MODE
+===================================================== */
+
+function setMode(step){
+
+    document
+    .querySelectorAll(".mode")
+    .forEach(x =>
+        x.classList.remove("active")
+    );
+
+    if(step===1)
+        document
+        .getElementById("modePredict")
+        .classList.add("active");
+
+    if(step===2)
+        document
+        .getElementById("modeManipulate")
+        .classList.add("active");
+
+    if(step===3)
+        document
+        .getElementById("modeObserve")
+        .classList.add("active");
+
+    if(step===4)
+        document
+        .getElementById("modeExplain")
+        .classList.add("active");
+}
+
+/* =====================================================
+   UNIFIED AI INTEGRATION
+===================================================== */
+
+function notifyNative() {
+    if (window.Android && window.Android.onStateChanged) {
+        const state = {
+            stage: stages[currentStage] ? stages[currentStage].name : "Completed",
+            score: score,
+            predictionMade: predictionMade
+        };
+        window.Android.onStateChanged(JSON.stringify(state));
+    }
+}
+
+
+/* =====================================================
+   STAGE SELECTION
+===================================================== */
+
+function chooseStage(index,button){
+
+    if(index === currentStage){
+
+        button.classList.add("correct");
+
+        showStage(index);
+
+        currentStage++;
+
+        score += 20;
+
+        updateProgress();
+        notifyNative();
+
+        if(currentStage < stages.length){
+
+            setMode(2);
+
+        }
+
+        else{
+
+            finishLab();
+
+        }
+
+    }
+
+    else{
+
+        button.classList.add("wrong");
+
+        setTimeout(()=>{
+
+            button.classList.remove("wrong");
+
+        },400);
+
+        score =
+        Math.max(0,score-5);
+        notifyNative();
+
+        document
+        .getElementById("feedback")
+        .innerHTML =
+
+        `
+        <strong>Not quite.</strong>
+
+        ${stages[currentStage].name}
+        should come next.
+
+        Think about what must happen to the
+        chromosomes before the next event.
+        `;
+
+    }
+
+}
+
+
+/* =====================================================
+   SHOW STAGE
+===================================================== */
+
+function showStage(index){
+
+    const stage =
+    stages[index];
+
+    const
+    mainNucleus =
+    document.getElementById(
+        "mainNucleus"
+    );
+
+    const
+    topNucleus =
+    document.getElementById(
+        "topNucleus"
+    );
+
+    const
+    bottomNucleus =
+    document.getElementById(
+        "bottomNucleus"
+    );
+
+    const
+    spindle =
+    document.getElementById(
+        "spindleGroup"
+    );
+
+
+    const chromosomes = [
+
+        document.getElementById("chromosome1"),
+
+        document.getElementById("chromosome2"),
+
+        document.getElementById("chromosome3"),
+
+        document.getElementById("chromosome4")
+
+    ];
+
+
+    /* DEFAULT */
+
+    topNucleus.style.opacity = "0";
+
+    bottomNucleus.style.opacity = "0";
+
+    spindle.style.opacity = "0";
+
+    mainNucleus.style.opacity = "1";
+
+
+    switch(stage.name){
+
+
+        /* ===============================
+           PROPHASE
+        =============================== */
+
+        case "Prophase":
+
+            mainNucleus.style.opacity =
+            ".45";
+
+            mainNucleus.setAttribute(
+                "stroke-dasharray",
+                "5 6"
+            );
+
+            spindle.style.opacity =
+            ".35";
+
+
+            chromosomes[0]
+            .setAttribute(
+                "transform",
+                "translate(190 135) rotate(-15)"
+            );
+
+            chromosomes[1]
+            .setAttribute(
+                "transform",
+                "translate(230 135) rotate(30)"
+            );
+
+            chromosomes[2]
+            .setAttribute(
+                "transform",
+                "translate(190 190) rotate(20)"
+            );
+
+            chromosomes[3]
+            .setAttribute(
+                "transform",
+                "translate(230 190) rotate(-20)"
+            );
+
+            break;
+
+
+        /* ===============================
+           METAPHASE
+        =============================== */
+
+        case "Metaphase":
+
+            mainNucleus.style.opacity =
+            "0";
+
+            spindle.style.opacity =
+            "1";
+
+
+            chromosomes[0]
+            .setAttribute(
+                "transform",
+                "translate(190 175)"
+            );
+
+            chromosomes[1]
+            .setAttribute(
+                "transform",
+                "translate(230 175)"
+            );
+
+            chromosomes[2]
+            .setAttribute(
+                "transform",
+                "translate(270 175)"
+            );
+
+            chromosomes[3]
+            .setAttribute(
+                "transform",
+                "translate(310 175)"
+            );
+
+            break;
+
+
+        /* ===============================
+           ANAPHASE
+        =============================== */
+
+        case "Anaphase":
+
+            mainNucleus.style.opacity =
+            "0";
+
+            spindle.style.opacity =
+            "1";
+
+
+            /*
+             * CRITICAL BIOLOGICAL CHANGE:
+             *
+             * Each chromosome contains
+             * two sister chromatids.
+             *
+             * During anaphase the two
+             * chromatids separate.
+             */
+
+            separateChromatids(
+                "chromosome1",
+                165
+            );
+
+            separateChromatids(
+                "chromosome2",
+                165
+            );
+
+            separateChromatids(
+                "chromosome3",
+                335
+            );
+
+            separateChromatids(
+                "chromosome4",
+                335
+            );
+
+            break;
+
+
+        /* ===============================
+           TELOPHASE
+        =============================== */
+
+        case "Telophase":
+
+            spindle.style.opacity =
+            ".1";
+
+            mainNucleus.style.opacity =
+            "0";
+
+            topNucleus.style.opacity =
+            ".85";
+
+            bottomNucleus.style.opacity =
+            ".85";
+
+
+            chromosomes[0]
+            .setAttribute(
+                "transform",
+                "translate(210 105) scale(.65)"
+            );
+
+            chromosomes[1]
+            .setAttribute(
+                "transform",
+                "translate(235 105) scale(.65)"
+            );
+
+            chromosomes[2]
+            .setAttribute(
+                "transform",
+                "translate(210 245) scale(.65)"
+            );
+
+            chromosomes[3]
+            .setAttribute(
+                "transform",
+                "translate(235 245) scale(.65)"
+            );
+
+            break;
+
+
+        /* ===============================
+           CYTOKINESIS
+        =============================== */
+
+        case "Cytokinesis":
+
+            spindle.style.opacity =
+            "0";
+
+            mainNucleus.style.opacity =
+            "0";
+
+            topNucleus.style.opacity =
+            "1";
+
+            bottomNucleus.style.opacity =
+            "1";
+
+
+            document
+            .getElementById(
+                "cellMembrane"
+            )
+            .setAttribute(
+                "rx",
+                "145"
+            );
+
+            break;
+
+    }
+
+
+    document
+    .getElementById(
+        "sceneLabel"
+    )
+    .textContent =
+
+    stage.name +
+    " — " +
+    stage.description;
+
+
+    document
+    .getElementById(
+        "feedback"
+    )
+    .innerHTML =
+
+    `
+    <strong>Correct!</strong>
+
+    ${stage.description}
+    `;
+
+
+    document
+    .getElementById(
+        "question"
+    )
+    .textContent =
+
+    stage.question;
+
+
+    setMode(4);
+
+}
+
+
+/* =====================================================
+   SEPARATE SISTER CHROMATIDS
+===================================================== */
+
+function separateChromatids(
+    chromosomeID,
+    direction
+){
+
+    const chromosome =
+    document.getElementById(
+        chromosomeID
+    );
+
+    const A =
+    chromosome.querySelector(
+        "#"+chromosomeID.replace(
+            "chromosome",
+            "chr"
+        )+"A"
+    );
+
+    const B =
+    chromosome.querySelector(
+        "#"+chromosomeID.replace(
+            "chromosome",
+            "chr"
+        )+"B"
+    );
+
+
+    /*
+     * We animate the two sister
+     * chromatids away from their
+     * original centromere position.
+     */
+
+    if(direction < 250){
+
+        A.style.transform =
+        "translate(-30px,-65px)";
+
+        B.style.transform =
+        "translate(30px,-65px)";
+
+    }
+
+    else{
+
+        A.style.transform =
+        "translate(-30px,65px)";
+
+        B.style.transform =
+        "translate(30px,65px)";
+
+    }
+
+}
+
+
+/* =====================================================
+   PREDICTION
+===================================================== */
+
+function makePrediction(answer){
+
+    if(predictionMade)
+        return;
+
+    predictionMade = true;
+    notifyNative();
+
+    const box =
+    document.getElementById(
+        "predictionFeedback"
+    );
+
+
+    if(answer === "condense"){
+
+        box.innerHTML =
+
+        `
+        <strong>Excellent prediction.</strong>
+
+        Chromosome condensation is an important
+        feature of prophase. The long DNA molecules
+        become compact structures that can be moved
+        more reliably.
+        `;
+
+        score += 10;
+
+    }
+
+    else{
+
+        box.innerHTML =
+
+        `
+        <strong>Let's investigate.</strong>
+
+        DNA has already been replicated before
+        mitosis begins. During prophase, the important
+        visible change is chromosome condensation.
+        `;
+
+    }
+    notifyNative();
+
+}
+
+
+/* =====================================================
+   PROGRESS
+===================================================== */
+
+function updateProgress(){
+
+    const percent =
+    (currentStage /
+     stages.length) * 100;
+
+    document
+    .getElementById(
+        "progressFill"
+    )
+    .style.width =
+    percent + "%";
+
+}
+
+
+/* =====================================================
+   HINT
+===================================================== */
+
+function showHint(){
+
+    const hints = [
+
+        "Think about DNA becoming visible and compact before movement.",
+
+        "Where would chromosomes need to be positioned so that they can be separated accurately?",
+
+        "Look closely at the sister chromatids. Which structures are moving toward opposite poles?",
+
+        "What structure must surround each chromosome set before two cells can function independently?",
+
+        "The chromosomes have been distributed. What remains to physically separate?"
+    ];
+
+
+    if(currentStage >= 5)
+        return;
+
+
+    document
+    .getElementById(
+        "feedback"
+    )
+    .innerHTML =
+
+    `
+    <strong>💡 Hint:</strong>
+
+    ${hints[currentStage]}
+    `;
+
+}
+
+
+/* =====================================================
+   FINISH
+===================================================== */
+
+function finishLab(){
+
+    setMode(4);
+    notifyNative();
+
+    if(window.Android){
+        window.Android.onMitosisComplete(Math.min(100,score) === 100);
+    }
+
+    document
+    .getElementById(
+        "complete"
+    )
+    .style.display =
+    "block";
+
+
+    document
+    .getElementById(
+        "score"
+    )
+    .textContent =
+    Math.min(100,score) + "%";
+
+
+    document
+    .getElementById(
+        "feedback"
+    )
+    .innerHTML =
+
+    `
+    <strong>Excellent work!</strong>
+
+    You reconstructed the complete sequence
+    and observed chromosome distribution.
+    `;
+
+
+    document
+    .getElementById(
+        "question"
+    )
+    .textContent =
+
+    "Final enquiry: Why is accurate chromosome distribution essential for the daughter cells?";
+
+
+    document
+    .getElementById(
+        "challenge"
+    )
+    .style.display =
+    "block";
+
+}
+
+
+/* =====================================================
+   CHALLENGE
+===================================================== */
+
+function challengeAnswer(answer){
+
+    const feedback =
+    document.getElementById(
+        "challengeFeedback"
+    );
+
+
+    if(answer === "B"){
+
+        feedback.innerHTML =
+
+        `
+        <strong>Correct.</strong>
+
+        Spindle fibres help position and separate
+        chromosomes. If their function is disrupted,
+        chromosome distribution may become inaccurate,
+        potentially producing daughter cells with
+        abnormal chromosome numbers.
+        `;
+
+    }
+
+    else{
+
+        feedback.innerHTML =
+
+        `
+        <strong>Not quite.</strong>
+
+        Think about the role of spindle fibres in
+        chromosome attachment, positioning and
+        separation.
+        `;
+
+    }
+
+}
+
+
+/* =====================================================
+   RESET
+===================================================== */
+
+function resetLab(){
+
+    currentStage = 0;
+
+    score = 0;
+
+    predictionMade = false;
+
+
+    document
+    .querySelectorAll(
+        ".stageButton"
+    )
+    .forEach(button => {
+
+        button.classList.remove(
+            "correct",
+            "wrong"
+        );
+
+    });
+
+
+    document
+    .getElementById(
+        "mainNucleus"
+    )
+    .style.opacity =
+    "1";
+
+
+    document
+    .getElementById(
+        "mainNucleus"
+    )
+    .setAttribute(
+        "stroke-dasharray",
+        "7 5"
+    );
+
+
+    document
+    .getElementById(
+        "topNucleus"
+    )
+    .style.opacity =
+    "0";
+
+
+    document
+    .getElementById(
+        "bottomNucleus"
+    )
+    .style.opacity =
+    "0";
+
+
+    document
+    .getElementById(
+        "spindleGroup"
+    )
+    .style.opacity =
+    "0";
+
+
+    document
+    .getElementById(
+        "cellMembrane"
+    )
+    .setAttribute(
+        "rx",
+        "190"
+    );
+
+
+    /*
+     * Reset sister chromatids.
+     */
+
+    document
+    .querySelectorAll(
+        ".sisterChromatid"
+    )
+    .forEach(
+        x => {
+
+            x.style.transform =
+            "translate(0,0)";
+
+        }
+    );
+
+
+    const initial = [
+
+        ["chromosome1",
+         "translate(190 135) rotate(-15)"],
+
+        ["chromosome2",
+         "translate(230 135) rotate(30)"],
+
+        ["chromosome3",
+         "translate(190 190) rotate(20)"],
+
+        ["chromosome4",
+         "translate(230 190) rotate(-20)"]
+
+    ];
+
+
+    initial.forEach(item => {
+
+        document
+        .getElementById(item[0])
+        .setAttribute(
+            "transform",
+            item[1]
+        );
+
+    });
+
+
+    document
+    .getElementById(
+        "sceneLabel"
+    )
+    .textContent =
+
+    "Initial cell — chromosomes are preparing for division.";
+
+
+    document
+    .getElementById(
+        "feedback"
+    )
+    .innerHTML =
+
+    `
+    <strong>Predict:</strong>
+
+    Which stage should happen first?
+
+    Look at the cell and think about what
+    must happen to DNA before it can be
+    safely moved.
+    `;
+
+
+    document
+    .getElementById(
+        "question"
+    )
+    .textContent =
+
+    "Why must chromosomes become highly condensed before they are separated?";
+
+
+    if(document.getElementById("predictionFeedback")) {
+        document.getElementById("predictionFeedback").innerHTML = "Choose one prediction.";
+    }
+
+
+    document
+    .getElementById(
+        "complete"
+    )
+    .style.display =
+    "none";
+
+
+    document
+    .getElementById(
+        "challenge"
+    )
+    .style.display =
+    "none";
+
+
+    setMode(1);
+
+    updateProgress();
+    notifyNative();
+
+}
+
+notifyNative();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="bridge.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<title>Genetics Cross Lab</title>
+
+<style>
+:root{
+  --bg:#070b14;
+  --card:#101827;
+  --card2:#0b1220;
+  --text:#edf4ff;
+  --muted:#91a3c8;
+  --accent:#7c5cff;
+  --cyan:#00e5ff;
+  --yellow:#ffd43b;
+  --green:#37e875;
+  --pink:#ff5c93;
+  --orange:#ff9f43;
+  --border:#26395e;
+}
+
+*{
+  box-sizing:border-box;
+}
+
+body{
+  margin:0;
+  background:
+    radial-gradient(circle at 50% -10%,#1b2c56 0,#070b14 55%);
+  color:var(--text);
+  font-family:
+    system-ui,-apple-system,BlinkMacSystemFont,
+    "Segoe UI",sans-serif;
+}
+
+.app{
+  max-width:900px;
+  margin:auto;
+  padding:18px 14px 40px;
+}
+
+h1{
+  margin:0;
+  font-size:26px;
+}
+
+h2,h3{
+  margin-top:0;
+}
+
+.sub{
+  color:var(--muted);
+  font-size:13px;
+  margin-top:4px;
+}
+
+.head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-bottom:14px;
+}
+
+.badge{
+  padding:7px 11px;
+  border:1px solid #3c4f79;
+  border-radius:999px;
+  color:var(--cyan);
+  font-size:11px;
+  white-space:nowrap;
+}
+
+.card{
+  background:
+    linear-gradient(180deg,#131e32,#0b111d);
+  border:1px solid var(--border);
+  border-radius:18px;
+  padding:16px;
+  margin:13px 0;
+  box-shadow:0 12px 35px #0008;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.box{
+  background:#0a111e;
+  border:1px solid #1e2f4d;
+  border-radius:13px;
+  padding:12px;
+}
+
+label{
+  display:block;
+  font-size:12px;
+  color:var(--muted);
+  margin-bottom:7px;
+}
+
+select,
+button,
+input{
+  font:inherit;
+}
+
+select{
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid #304568;
+  background:#111d31;
+  color:var(--text);
+  outline:none;
+}
+
+button{
+  border:0;
+  border-radius:10px;
+  padding:10px 13px;
+  background:var(--accent);
+  color:white;
+  font-weight:700;
+  cursor:pointer;
+  transition:.2s;
+}
+
+button:hover{
+  transform:translateY(-1px);
+  filter:brightness(1.1);
+}
+
+button.secondary{
+  background:#15233b;
+  border:1px solid #30476d;
+}
+
+button.danger{
+  background:#542238;
+}
+
+.controls{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+
+.controls button{
+  flex:1;
+  min-width:120px;
+}
+
+/* ---------------- VISUAL CROSS ---------------- */
+
+.cross-stage{
+  min-height:250px;
+  background:
+    radial-gradient(circle at 50% 50%,#16284a,#060a12 70%);
+  border-radius:16px;
+  border:1px solid #1d2d4a;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:30px;
+  position:relative;
+  overflow:hidden;
+  padding:20px;
+}
+
+.parent{
+  text-align:center;
+  min-width:120px;
+}
+
+.organism{
+  width:82px;
+  height:82px;
+  border-radius:50%;
+  margin:auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:19px;
+  font-weight:900;
+  position:relative;
+  box-shadow:
+    0 0 25px #000,
+    inset -10px -10px 18px #0004;
+  transition:.4s;
+}
+
+.yellow{
+  background:
+    radial-gradient(circle at 30% 25%,
+      #fff27c,#ffd21c 45%,#ad7900);
+}
+
+.green{
+  background:
+    radial-gradient(circle at 30% 25%,
+      #91ff9e,#29c85d 45%,#08712d);
+}
+
+.wrinkled{
+  border:4px dashed #f2b632;
+}
+
+.cross-symbol{
+  font-size:30px;
+  color:var(--muted);
+}
+
+.arrow{
+  position:absolute;
+  bottom:12px;
+  left:50%;
+  transform:translateX(-50%);
+  color:var(--cyan);
+  font-size:12px;
+  text-align:center;
+}
+
+/* chromosome animation */
+
+.chromosome{
+  position:absolute;
+  width:4px;
+  height:30px;
+  background:var(--pink);
+  border-radius:5px;
+  opacity:.8;
+  animation:floatChromosome 4s infinite ease-in-out;
+}
+
+.c1{
+  left:12%;
+  top:20%;
+}
+
+.c2{
+  left:30%;
+  top:65%;
+  animation-delay:1s;
+}
+
+.c3{
+  right:22%;
+  top:20%;
+  animation-delay:1.5s;
+}
+
+.c4{
+  right:10%;
+  bottom:20%;
+  animation-delay:2s;
+}
+
+@keyframes floatChromosome{
+  0%,100%{
+    transform:translateY(0) rotate(20deg);
+  }
+  50%{
+    transform:translateY(-15px) rotate(-20deg);
+  }
+}
+
+/* ---------------- GAMETES ---------------- */
+
+.gamete-area{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin-top:14px;
+}
+
+.gamete-box{
+  background:#090f1b;
+  border:1px solid #203353;
+  border-radius:13px;
+  padding:12px;
+}
+
+.gametes{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin-top:8px;
+}
+
+.gamete{
+  padding:8px 10px;
+  border-radius:9px;
+  background:#172742;
+  border:1px solid #315078;
+  color:var(--cyan);
+  font-family:monospace;
+  font-weight:800;
+  cursor:pointer;
+  transition:.2s;
+}
+
+.gamete:hover{
+  transform:scale(1.08);
+  border-color:var(--cyan);
+}
+
+/* ---------------- PUNNETT ---------------- */
+
+.table-wrap{
+  overflow-x:auto;
+}
+
+table{
+  width:100%;
+  min-width:330px;
+  border-collapse:separate;
+  border-spacing:6px;
+  text-align:center;
+}
+
+th{
+  background:#101d32;
+  color:var(--cyan);
+  padding:10px;
+  border-radius:8px;
+  font-family:monospace;
+}
+
+td{
+  background:#16243a;
+  border:1px solid #2b4267;
+  padding:11px 7px;
+  border-radius:10px;
+  cursor:pointer;
+  transition:.25s;
+}
+
+td:hover{
+  transform:scale(1.04);
+  border-color:var(--yellow);
+  box-shadow:0 0 15px #ffd43b22;
+}
+
+.genotype{
+  font-family:monospace;
+  font-size:17px;
+  font-weight:900;
+}
+
+.phenotype{
+  color:var(--muted);
+  font-size:10px;
+  margin-top:4px;
+}
+
+/* ---------------- RATIOS ---------------- */
+
+.metric-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+
+.metric{
+  background:#0a111d;
+  border:1px solid #1d2e4c;
+  border-radius:12px;
+  padding:12px;
+  text-align:center;
+}
+
+.metric small{
+  color:var(--muted);
+}
+
+.metric strong{
+  display:block;
+  font-size:23px;
+  margin-top:4px;
+}
+
+.ratio{
+  margin-top:12px;
+}
+
+.ratio-row{
+  margin:9px 0;
+}
+
+.ratio-head{
+  display:flex;
+  justify-content:space-between;
+  font-size:12px;
+  margin-bottom:5px;
+}
+
+.track{
+  height:9px;
+  background:#152035;
+  border-radius:99px;
+  overflow:hidden;
+}
+
+.fill{
+  height:100%;
+  width:0;
+  transition:.5s;
+  border-radius:99px;
+}
+
+.fill.yellow{
+  background:var(--yellow);
+}
+
+.fill.green{
+  background:var(--green);
+}
+
+.fill.cyan{
+  background:var(--cyan);
+}
+
+.fill.pink{
+  background:var(--pink);
+}
+
+/* ---------------- ENQUIRY ---------------- */
+
+.enquiry{
+  background:
+    linear-gradient(135deg,#171335,#0b1120);
+  border:1px solid #403476;
+}
+
+.question{
+  font-size:15px;
+  line-height:1.5;
+  margin-bottom:10px;
+}
+
+.answer{
+  background:#0a101c;
+  border-radius:10px;
+  padding:11px;
+  color:#cbd8f2;
+  line-height:1.5;
+  display:none;
+}
+
+.answer.show{
+  display:block;
+}
+
+/* ---------------- MODAL ---------------- */
+
+.modal{
+  position:fixed;
+  inset:0;
+  background:#000b;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  z-index:100;
+}
+
+.modal.show{
+  display:flex;
+}
+
+.modal-box{
+  max-width:500px;
+  width:100%;
+  background:#101a2b;
+  border:1px solid #334b73;
+  border-radius:18px;
+  padding:20px;
+  box-shadow:0 20px 60px #000;
+}
+
+.modal-box h3{
+  color:var(--cyan);
+}
+
+.close{
+  width:100%;
+  margin-top:14px;
+}
+
+/* ---------------- MOBILE ---------------- */
+
+@media(max-width:650px){
+
+  .grid,
+  .gamete-area{
+    grid-template-columns:1fr;
+  }
+
+  .metric-grid{
+    grid-template-columns:1fr 1fr;
+  }
+
+  .cross-stage{
+    gap:14px;
+  }
+
+  .organism{
+    width:68px;
+    height:68px;
+    font-size:15px;
+  }
+
+  .parent{
+    min-width:90px;
+  }
+}
+
+@media(max-width:430px){
+
+  .head{
+    align-items:flex-start;
+  }
+
+  .badge{
+    display:none;
+  }
+
+  .metric-grid{
+    grid-template-columns:1fr;
+  }
+
+  .cross-stage{
+    gap:8px;
+    padding:12px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<header class="head">
+  <div>
+    <h1>🧬 Genetics Cross Lab</h1>
+    <div class="sub">
+      Explore inheritance through interactive Mendelian crosses
+    </div>
+  </div>
+
+  <div class="badge">
+    BIOLOGY • SIMULATION
+  </div>
+</header>
+
+
+<!-- CROSS CONTROLS -->
+
+<div class="card">
+
+  <div class="grid">
+
+    <div class="box">
+      <label>Cross Type</label>
+
+      <select id="mode">
+        <option value="mono">
+          Monohybrid — Y/y
+        </option>
+
+        <option value="di">
+          Dihybrid — Y/y + R/r
+        </option>
+      </select>
+
+    </div>
+
+
+    <div class="box">
+      <label>Preset Experiment</label>
+
+      <select id="preset">
+
+        <option value="custom">
+          Custom
+        </option>
+
+        <option value="yy">
+          Yy × Yy
+        </option>
+
+        <option value="test">
+          Yy × yy
+        </option>
+
+        <option value="YYyy">
+          YY × yy
+        </option>
+
+        <option value="dihybrid">
+          YyRr × YyRr
+        </option>
+
+      </select>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<!-- PARENTS -->
+
+<div class="card">
+
+<h3>🌱 Parents</h3>
+
+<div class="grid">
+
+<div class="box">
+
+<label>Parent 1</label>
+
+<select id="p1"></select>
+
+</div>
+
+
+<div class="box">
+
+<label>Parent 2</label>
+
+<select id="p2"></select>
+
+</div>
+
+</div>
+
+
+<div class="cross-stage">
+
+<div class="chromosome c1"></div>
+<div class="chromosome c2"></div>
+<div class="chromosome c3"></div>
+<div class="chromosome c4"></div>
+
+<div class="parent">
+
+<div id="visual1"
+     class="organism yellow">
+Yy
+</div>
+
+<div id="label1">
+Parent 1
+</div>
+
+</div>
+
+
+<div class="cross-symbol">
+×
+</div>
+
+
+<div class="parent">
+
+<div id="visual2"
+     class="organism yellow">
+Yy
+</div>
+
+<div id="label2">
+Parent 2
+</div>
+
+</div>
+
+
+<div class="arrow">
+    ↓ Gamete formation → fertilisation → offspring
+</div>
+
+</div>
+
+
+<div class="gamete-area">
+
+<div class="gamete-box">
+
+<strong>Parent 1 Gametes</strong>
+
+<div id="gametes1"
+     class="gametes">
+</div>
+
+</div>
+
+
+<div class="gamete-box">
+
+<strong>Parent 2 Gametes</strong>
+
+<div id="gametes2"
+     class="gametes">
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- PUNNETT -->
+
+<div class="card">
+
+<h3>🔬 Live Punnett Square</h3>
+
+<p style="color:var(--muted);font-size:12px">
+Tap any offspring cell to investigate how its genotype and phenotype were produced.
+</p>
+
+<div class="table-wrap">
+
+<table id="punnett"></table>
+
+</div>
+
+</div>
+
+
+<!-- RESULTS -->
+
+<div class="card">
+
+<h3>📊 Inheritance Results</h3>
+
+<div class="metric-grid">
+
+<div class="metric">
+<small>Possible offspring</small>
+<strong id="total">4</strong>
+</div>
+
+<div class="metric">
+<small>Genotypes</small>
+<strong id="genoCount">3</strong>
+</div>
+
+<div class="metric">
+<small>Phenotypes</small>
+<strong id="phenoCount">2</strong>
+</div>
+
+</div>
+
+<div id="ratios"></div>
+
+</div>
+
+
+<!-- ENQUIRY -->
+
+<div class="card enquiry">
+
+<h3>🔎 Enquiry Challenge</h3>
+
+<div id="question"
+     class="question">
+What happens to the offspring if Parent 1 changes from Yy to yy?
+</div>
+
+<button onclick="revealAnswer()">
+Investigate
+</button>
+
+<div id="answer"
+     class="answer">
+</div>
+
+</div>
+
+<!-- AI (REMOVED FROM HTML AS IT WILL BE IN KOTLIN UI) -->
+
+<!-- RESET -->
+
+<div class="card">
+
+<div class="controls">
+
+<button class="secondary"
+ onclick="randomCross()">
+🎲 Random Cross
+</button>
+
+<button class="secondary"
+ onclick="resetLab()">
+↺ Reset
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- MODAL -->
+
+<div id="modal"
+     class="modal">
+
+<div class="modal-box">
+
+<h3 id="modalTitle">
+Offspring Analysis
+</h3>
+
+<div id="modalContent"></div>
+
+<button class="close"
+ onclick="closeModal()">
+Close
+</button>
+
+</div>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   GENETICS DATA
+========================================================= */
+
+const monoOptions=[
+  "YY",
+  "Yy",
+  "yy"
+];
+
+const diOptions=[
+  "YYRR",
+  "YYRr",
+  "YYrr",
+  "YyRR",
+  "YyRr",
+  "Yyrr",
+  "yyRR",
+  "yyRr",
+  "yyrr"
+];
+
+
+/* =========================================================
+   DOM
+========================================================= */
+
+const mode=document.getElementById("mode");
+const preset=document.getElementById("preset");
+
+const p1=document.getElementById("p1");
+const p2=document.getElementById("p2");
+
+mode.addEventListener("change",initialize);
+preset.addEventListener("change",applyPreset);
+
+p1.addEventListener("change",render);
+p2.addEventListener("change",render);
+
+
+/* =========================================================
+   INITIALISE
+========================================================= */
+
+function initialize(){
+
+  const options=
+    mode.value==="mono"
+      ? monoOptions
+      : diOptions;
+
+  p1.innerHTML=
+    options
+      .map(x=>`<option value="${x}">${x}</option>`)
+      .join("");
+
+  p2.innerHTML=
+    options
+      .map(x=>`<option value="${x}">${x}</option>`)
+      .join("");
+
+  if(mode.value==="mono"){
+
+    p1.value="Yy";
+    p2.value="Yy";
+
+  }else{
+
+    p1.value="YyRr";
+    p2.value="YyRr";
+
+  }
+
+  render();
+}
+
+
+/* =========================================================
+   PRESETS
+========================================================= */
+
+function applyPreset(){
+
+  const value=preset.value;
+
+  if(value==="yy"){
+
+    mode.value="mono";
+    initialize();
+
+    p1.value="Yy";
+    p2.value="Yy";
+
+  }
+
+  else if(value==="test"){
+
+    mode.value="mono";
+    initialize();
+
+    p1.value="Yy";
+    p2.value="yy";
+
+  }
+
+  else if(value==="YYyy"){
+
+    mode.value="mono";
+    initialize();
+
+    p1.value="YY";
+    p2.value="yy";
+
+  }
+
+  else if(value==="dihybrid"){
+
+    mode.value="di";
+    initialize();
+
+    p1.value="YyRr";
+    p2.value="YyRr";
+
+  }
+
+  render();
+}
+
+
+/* =========================================================
+   GAMETE GENERATION
+========================================================= */
+
+function getGametes(genotype){
+
+  if(genotype.length===2){
+
+    return [...new Set([
+      genotype[0],
+      genotype[1]
+    ])];
+
+  }
+
+  const first=[
+    genotype[0],
+    genotype[1]
+  ];
+
+  const second=[
+    genotype[2],
+    genotype[3]
+  ];
+
+  const result=[];
+
+  first.forEach(a=>{
+    second.forEach(b=>{
+      result.push(a+b);
+    });
+  });
+
+  return [...new Set(result)];
+}
+
+
+/* =========================================================
+   ALLELE ORDER
+========================================================= */
+
+function orderAlleles(a,b){
+
+  if(a===b)
+    return a+b;
+
+  if(a.toUpperCase()===b.toUpperCase()){
+
+    return a===a.toUpperCase()
+      ? a+b
+      : b+a;
+
+  }
+
+  return a+b;
+}
+
+
+/* =========================================================
+   COMBINE GAMETES
+========================================================= */
+
+function combine(g1,g2){
+
+  if(g1.length===1){
+
+    return orderAlleles(g1,g2);
+
+  }
+
+  const y=
+    orderAlleles(
+      g1[0],
+      g2[0]
+    );
+
+  const r=
+    orderAlleles(
+      g1[1],
+      g2[1]
+    );
+
+  return y+r;
+}
+
+
+/* =========================================================
+   PHENOTYPES
+========================================================= */
+
+function phenotype(genotype){
+
+  if(genotype.length===2){
+
+    if(genotype.includes("Y"))
+      return "Yellow";
+
+    return "Green";
+  }
+
+
+  const colour=
+    genotype[0]==="Y" ||
+    genotype[1]==="Y"
+      ? "Yellow"
+      : "Green";
+
+
+  const shape=
+    genotype.includes("R")
+      ? "Round"
+      : "Wrinkled";
+
+
+  return `${colour} ${shape}`;
+}
+
+
+/* =========================================================
+   ORGANISM VISUAL
+========================================================= */
+
+function updateVisual(id,genotype){
+
+  const el=document.getElementById(id);
+
+  const yellow=genotype.includes("Y");
+
+  const wrinkled=
+    genotype.length===4 &&
+    !genotype.includes("R");
+
+  el.className=
+    "organism "+
+    (yellow?"yellow":"green")+
+    (wrinkled?" wrinkled":"");
+
+  el.textContent=genotype;
+}
+
+
+/* =========================================================
+   RENDER
+========================================================= */
+
+function render(){
+
+  const g1=getGametes(p1.value);
+  const g2=getGametes(p2.value);
+
+  updateVisual(
+    "visual1",
+    p1.value
+  );
+
+  updateVisual(
+    "visual2",
+    p2.value
+  );
+
+  document.getElementById("label1").innerHTML=
+    `♂ ${p1.value}<br>
+     <small>${phenotype(p1.value)}</small>`;
+
+  document.getElementById("label2").innerHTML=
+    `♀ ${p2.value}<br>
+     <small>${phenotype(p2.value)}</small>`;
+
+
+  renderGametes(
+    "gametes1",
+    g1
+  );
+
+  renderGametes(
+    "gametes2",
+    g2
+  );
+
+
+  const table=
+    document.getElementById("punnett");
+
+  let html=
+    `<tr>
+      <th>♀ × ♂</th>
+      ${g1.map(x=>`<th>${x}</th>`).join("")}
+    </tr>`;
+
+
+  const genotypeCounts={};
+  const phenotypeCounts={};
+
+  const total=
+    g1.length*g2.length;
+
+
+  g2.forEach((female,row)=>{
+
+    html+=
+      `<tr>
+        <th>${female}</th>`;
+
+    g1.forEach((male,col)=>{
+
+      const offspring=
+        combine(male,female);
+
+      const pheno=
+        phenotype(offspring);
+
+      genotypeCounts[offspring]=
+        (genotypeCounts[offspring]||0)+1;
+
+      phenotypeCounts[pheno]=
+        (phenotypeCounts[pheno]||0)+1;
+
+
+      html+=`
+        <td
+          onclick="
+            inspectOffspring(
+              '${offspring}',
+              '${pheno}',
+              '${male}',
+              '${female}'
+            )
+          ">
+
+          <div class="genotype">
+            ${offspring}
+          </div>
+
+          <div class="phenotype">
+            ${pheno}
+          </div>
+
+        </td>`;
+    });
+
+    html+="</tr>";
+
+  });
+
+
+  table.innerHTML=html;
+
+
+  document.getElementById("total")
+    .textContent=total;
+
+  document.getElementById("genoCount")
+    .textContent=
+      Object.keys(genotypeCounts).length;
+
+  document.getElementById("phenoCount")
+    .textContent=
+      Object.keys(phenotypeCounts).length;
+
+
+  renderRatios(
+    phenotypeCounts,
+    genotypeCounts,
+    total
+  );
+
+
+  updateEnquiry();
+  sendStateToAndroid();
+
+}
+
+
+/* =========================================================
+   GAMETE DISPLAY
+========================================================= */
+
+function renderGametes(id,gametes){
+
+  const box=document.getElementById(id);
+
+  box.innerHTML=
+    gametes
+      .map(
+        g=>
+        `<div class="gamete"
+              onclick="inspectGamete('${g}')">
+            ${g}
+         </div>`
+      )
+      .join("");
+
+}
+
+
+/* =========================================================
+   RATIOS
+========================================================= */
+
+function renderRatios(
+  phenotypes,
+  genotypes,
+  total
+){
+
+  let html="";
+
+  html+=
+    `<h4>Phenotypic proportions</h4>`;
+
+
+  Object.entries(phenotypes)
+    .forEach(([name,count])=>{
+
+      const pct=
+        (count/total)*100;
+
+      const cls=
+        name.includes("Yellow")
+          ? "yellow"
+          : "green";
+
+      html+=`
+        <div class="ratio">
+
+          <div class="ratio-head">
+
+            <span>
+              ${name}
+              (${count}/${total})
+            </span>
+
+            <strong>
+              ${pct.toFixed(1)}%
+            </strong>
+
+          </div>
+
+          <div class="track">
+
+            <div
+              class="fill ${cls}"
+              style="width:${pct}%">
+            </div>
+
+          </div>
+
+        </div>`;
+    });
+
+
+  html+=
+    `<h4 style="margin-top:18px">
+      Genotypic proportions
+    </h4>`;
+
+
+  Object.entries(genotypes)
+    .forEach(([name,count])=>{
+
+      const pct=
+        (count/total)*100;
+
+      html+=`
+        <div class="ratio">
+
+          <div class="ratio-head">
+
+            <span>
+              ${name}
+            </span>
+
+            <strong>
+              ${pct.toFixed(1)}%
+            </strong>
+
+          </div>
+
+          <div class="track">
+
+            <div
+              class="fill cyan"
+              style="width:${pct}%">
+            </div>
+
+          </div>
+
+        </div>`;
+
+    });
+
+
+  const expected=
+    getExpectedRatio();
+
+  if(expected){
+
+    html+=`
+      <div class="box"
+           style="margin-top:16px">
+
+        <strong>
+          Expected Mendelian ratio:
+        </strong>
+
+        <p style="
+          color:var(--muted);
+          line-height:1.5;
+          margin-bottom:0">
+
+          ${expected}
+
+        </p>
+
+      </div>`;
+  }
+
+
+  document.getElementById("ratios")
+    .innerHTML=html;
+
+}
+
+
+/* =========================================================
+   EXPECTED RATIOS
+========================================================= */
+
+function getExpectedRatio(){
+
+  const a=p1.value;
+  const b=p2.value;
+
+  if(
+    mode.value==="mono" &&
+    a==="Yy" &&
+    b==="Yy"
+  ){
+
+    return "Phenotype: 3 Yellow : 1 Green. Genotype: 1 YY : 2 Yy : 1 yy.";
+
+  }
+
+  if(
+    mode.value==="di" &&
+    a==="YyRr" &&
+    b==="YyRr"
+  ){
+
+    return "Phenotype: 9 Yellow Round : 3 Yellow Wrinkled : 3 Green Round : 1 Green Wrinkled.";
+
+  }
+
+  if(
+    mode.value==="mono" &&
+    ((a==="Yy"&&b==="yy")||
+     (a==="yy"&&b==="Yy"))
+  ){
+
+    return "Expected phenotype: 1 Yellow : 1 Green.";
+
+  }
+
+  return null;
+
+}
+
+
+/* =========================================================
+   OFFSPRING INSPECTOR
+========================================================= */
+
+function inspectOffspring(
+  genotype,
+  pheno,
+  male,
+  female
+){
+
+  document.getElementById("modalTitle")
+    .textContent=
+      `Offspring: ${genotype}`;
+
+
+  let explanation=
+    `<p>
+      The offspring received allele
+      <b>${male}</b>
+      from Parent 1 and allele
+      <b>${female}</b>
+      from Parent 2.
+    </p>
+
+    <p>
+      Its genotype is
+      <strong>${genotype}</strong>,
+      producing the phenotype
+      <strong>${pheno}</strong>.
+    </p>`;
+
+
+  if(
+    genotype.length===2 &&
+    genotype.includes("Y")
+  ){
+
+    explanation+=
+      `<p>
+        Because <b>Y</b> is dominant,
+        the dominant phenotype is expressed
+        whenever at least one Y allele is present.
+      </p>`;
+
+  }
+
+  if(
+    genotype.length===2 &&
+    genotype==="yy"
+  ){
+
+    explanation+=
+      `<p>
+        Both alleles are recessive.
+        Therefore the recessive green phenotype
+        is expressed.
+      </p>`;
+
+  }
+
+
+  document.getElementById("modalContent")
+    .innerHTML=explanation;
+
+  document.getElementById("modal")
+    .classList.add("show");
+
+}
+
+
+function inspectGamete(g){
+
+  document.getElementById("modalTitle")
+    .textContent=
+      `Gamete: ${g}`;
+
+  document.getElementById("modalContent")
+    .innerHTML=
+      `<p>
+        A gamete contains only one allele
+        for each gene because homologous
+        chromosomes segregate during meiosis.
+      </p>
+
+      <p>
+        This gamete therefore contributes
+        <strong>${g}</strong>
+        to the offspring.
+      </p>`;
+
+  document.getElementById("modal")
+    .classList.add("show");
+
+}
+
+
+function closeModal(){
+
+  document.getElementById("modal")
+    .classList.remove("show");
+
+}
+
+
+/* =========================================================
+   ENQUIRY SYSTEM
+========================================================= */
+
+function updateEnquiry(){
+
+  const q=
+    document.getElementById("question");
+
+  const answer=
+    document.getElementById("answer");
+
+
+  if(
+    p1.value==="Yy" &&
+    p2.value==="Yy"
+  ){
+
+    q.textContent=
+      "What would happen to the phenotype ratio if Parent 2 changed from Yy to yy?";
+
+    answer.innerHTML=
+      `Changing Parent 2 to <strong>yy</strong>
+       removes the dominant Y allele from that parent's gametes.
+       The expected phenotype ratio becomes approximately
+       <strong>1 Yellow : 1 Green</strong>.`;
+
+  }
+
+  else if(
+    mode.value==="di"
+  ){
+
+    q.textContent=
+      "Why does a dihybrid cross produce more possible offspring combinations than a monohybrid cross?";
+
+    answer.innerHTML=
+      `A dihybrid organism carries two gene pairs.
+       During meiosis, different allele combinations can enter
+       gametes. This increases the number of possible
+       fertilisation combinations.`;
+
+  }
+
+  else{
+
+    q.textContent=
+      "Which parent contributes the allele responsible for each offspring genotype?";
+
+    answer.innerHTML=
+      `Every offspring receives one allele from each parent.
+       Change either parental genotype and observe exactly
+       which offspring combinations disappear or appear.`;
+
+  }
+
+}
+
+
+/* =========================================================
+   ENQUIRY BUTTON
+========================================================= */
+
+function revealAnswer(){
+
+  document.getElementById("answer")
+    .classList.toggle("show");
+
+}
+
+
+/* =========================================================
+   RANDOM CROSS
+========================================================= */
+
+function randomCross(){
+
+  const list=
+    mode.value==="mono"
+      ? monoOptions
+      : diOptions;
+
+  p1.value=
+    list[Math.floor(Math.random()*list.length)];
+
+  p2.value=
+    list[Math.floor(Math.random()*list.length)];
+
+  preset.value="custom";
+
+  render();
+
+}
+
+
+/* =========================================================
+   RESET
+========================================================= */
+
+function resetLab(){
+
+  mode.value="mono";
+
+  preset.value="yy";
+
+  initialize();
+
+}
+
+/* =========================================================
+   BIOMATE ANDROID BRIDGE
+========================================================= */
+
+function sendStateToAndroid() {
+    if (typeof BioMateInterface !== 'undefined') {
+        const state = {
+            mode: mode.value,
+            p1: p1.value,
+            p2: p2.value,
+            p1Pheno: phenotype(p1.value),
+            p2Pheno: phenotype(p2.value)
+        };
+        BioMateInterface.onStateChanged(JSON.stringify(state));
+    }
+}
+
+
+/* =========================================================
+   START
+========================================================= */
+
+initialize();
+
+</script>
+
+</body>
+</html>
