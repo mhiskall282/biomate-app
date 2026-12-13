@@ -1,17 +1,20 @@
+// AI, translation and video endpoints. AI and translation require a signed-in user and are
+// metered per user (aiQuota) and per IP; videos are public, cached and IP rate-limited.
 import express from 'express';
-import { ApiError, badRequest, notConfigured } from '../errors.js';
-import { IDENTIFY_SCHEMA, IDENTIFY_SYSTEM, QUIZ_SCHEMA, quizPrompt, tutorPrompt } from '../prompts.js';
-import { oneOf, optionalString, optionalStringList, requiredString } from '../validate.js';
+import { ApiError, badRequest, notConfigured } from '../../errors.js';
+import { asyncRoute } from '../../http/middleware.js';
+import { IDENTIFY_SCHEMA, IDENTIFY_SYSTEM, QUIZ_SCHEMA, quizPrompt, tutorPrompt } from '../../prompts.js';
+import { oneOf, optionalString, optionalStringList, requiredString } from '../../validate.js';
 
-export const LANGUAGES = ['tw', 'ee', 'gaa', 'fat', 'dag', 'gur'];
+// Khaya translation targets (English → language), per the Khaya SDK language table.
+export const LANGUAGES = ['tw', 'fat', 'ee', 'gaa', 'dag', 'gur', 'kus'];
 const MAX_IMAGE_DATA_URL = 2_000_000; // ~1.5 MB of image bytes after base64
 
-const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
-
 const VIDEO_CACHE_MAX = 300;
-const VIDEO_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+// YouTube search.list now has its own small daily quota, so cache generously.
+const VIDEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-export function createV1Router({ providers, aiGuard, videoGuard = [], now = Date.now }) {
+export function createAiRouter({ providers, aiGuard, videoGuard = [], now = Date.now }) {
   // YouTube search costs 100 quota units per call; topic titles repeat, so cache by query.
   const videoCache = new Map();
   const { openai, khaya, youtube } = providers;
@@ -129,6 +132,5 @@ export function createV1Router({ providers, aiGuard, videoGuard = [], now = Date
     }),
   );
 
-  router.use((_req, _res, next) => next(new ApiError(404, 'not_found', 'Unknown API route.')));
   return router;
 }

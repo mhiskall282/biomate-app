@@ -15,6 +15,7 @@ export function createYouTube({ apiKey, fetchImpl }) {
       });
       const res = await fetchJson(`https://www.googleapis.com/youtube/v3/search?${params}`, { method: 'GET' }, {
         label: 'youtube',
+        feature: 'videos',
         fetchImpl,
       });
       return (res?.items ?? [])

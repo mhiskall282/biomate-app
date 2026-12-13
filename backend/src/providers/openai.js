@@ -9,7 +9,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
   // output moderation) under the browser's 45 s timeout even with one quick retry.
   const TIMEOUTS = { moderation: 6_000, chat: 22_000 };
   const post = (path, body, timeoutMs) =>
-    fetchJson(`${BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }, { label: 'openai', fetchImpl, timeoutMs });
+    fetchJson(`${BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }, { label: 'openai', feature: 'ai', fetchImpl, timeoutMs });
 
   function firstContent(res) {
     const content = res?.choices?.[0]?.message?.content;
@@ -34,11 +34,10 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
       return Boolean(res?.results?.[0]?.flagged);
     },
 
-    async chat({ system, user, maxTokens, temperature = 0.4 }) {
+    async chat({ system, user, maxTokens }) {
       const res = await post('/chat/completions', {
         model,
-        temperature,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -50,8 +49,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
     async chatJson({ system, user, maxTokens, schemaName, schema }) {
       const res = await post('/chat/completions', {
         model,
-        temperature: 0.3,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         response_format: { type: 'json_schema', json_schema: { name: schemaName, schema, strict: true } },
         messages: [
           { role: 'system', content: system },
@@ -64,8 +62,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
     async visionJson({ system, imageDataUrl, maxTokens, schemaName, schema }) {
       const res = await post('/chat/completions', {
         model,
-        temperature: 0.2,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
         response_format: { type: 'json_schema', json_schema: { name: schemaName, schema, strict: true } },
         messages: [
           { role: 'system', content: system },

@@ -3,9 +3,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
-import { rateLimit } from 'express-rate-limit';
+import cookieParser from 'cookie-parser';
 import { ApiError } from './errors.js';
-import { createV1Router } from './routes/v1.js';
+import { csrfGuard, loadSession } from './http/middleware.js';
+import { createAuditRepo, createAiUsageRepo, createLearningRepo, createSettingsRepo } from './repositories/misc.js';
+import { createSessionsRepo } from './repositories/sessions.js';
+import { createUsersRepo } from './repositories/users.js';
+import { createV1Router } from './routes/v1/index.js';
+import { createAccountsService } from './services/accounts.js';
+import { createAuthService } from './services/auth.js';
+
+/** Wires repositories (data access) and services (business rules) for one database. */
+export function createContext({ db, config, fetchImpl = fetch }) {
+  const repos = {
+    users: createUsersRepo(db),
+    sessions: createSessionsRepo(db),
+    audit: createAuditRepo(db),
+    settings: createSettingsRepo(db),
+    learning: createLearningRepo(db),
+    aiUsage: createAiUsageRepo(db),
+  };
+  const authService = createAuthService({ repos, config, fetchImpl });
+  const accountsService = createAccountsService({ db, repos, authService });
+  return { repos, authService, accountsService };
+}
 
 const baseCsp = {
   defaultSrc: ["'self'"],
@@ -32,30 +53,8 @@ const labsHelmet = helmet({
   },
 });
 
-/** Caps total AI requests per UTC day across all clients (cost ceiling). */
-function dailyCap(limit, now = () => new Date()) {
-  let day = '';
-  let count = 0;
-  return (_req, res, next) => {
-    const today = now().toISOString().slice(0, 10);
-    if (today !== day) {
-      day = today;
-      count = 0;
-    }
-    if (count >= limit) {
-      return next(new ApiError(429, 'daily_limit', 'BioMate has reached today\'s AI usage limit. Please try again tomorrow.'));
-    }
-    count++;
-    // Refund requests that never reached a provider (validation errors, not configured).
-    res.on('finish', () => {
-      const s = res.statusCode;
-      if (day === today && ((s >= 400 && s < 500 && s !== 429) || s === 503)) count = Math.max(0, count - 1);
-    });
-    next();
-  };
-}
-
-export function createApp({ config, providers, log = console }) {
+export function createApp({ config, providers, db, context = createContext({ db, config }), log = console }) {
+  const { repos, authService, accountsService } = context;
   const app = express();
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
@@ -66,7 +65,7 @@ export function createApp({ config, providers, log = console }) {
     res.on('finish', () => {
       if (req.path === '/health') return;
       log.info(
-        JSON.stringify({ level: 'info', id: req.id, method: req.method, path: req.path, status: res.statusCode, ms: Date.now() - started }),
+        JSON.stringify({ level: 'info', id: req.id, method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode, ms: Date.now() - started }),
       );
     });
     next();
@@ -74,33 +73,27 @@ export function createApp({ config, providers, log = console }) {
 
   app.use((req, res, next) => (req.path.startsWith('/sims/') ? labsHelmet(req, res, next) : appHelmet(req, res, next)));
 
-  app.get('/health', (_req, res) => {
-    res.json({
-      status: 'ok',
+  // Liveness + readiness: also proves the database answers.
+  app.get('/health', async (_req, res) => {
+    let database = 'ok';
+    try {
+      await db.query('SELECT 1');
+    } catch {
+      database = 'unavailable';
+    }
+    res.status(database === 'ok' ? 200 : 503).json({
+      status: database === 'ok' ? 'ok' : 'degraded',
+      database,
       features: { ai: providers.openai.configured, translate: providers.khaya.configured, videos: providers.youtube.configured },
     });
   });
 
-  const aiRateLimit = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: config.aiRequestsPer15MinPerIp,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    handler: (_req, _res, next) =>
-      next(new ApiError(429, 'rate_limited', 'You are asking very quickly. Please wait a few minutes and try again.')),
-  });
-  const aiGuard = [aiRateLimit, dailyCap(config.dailyAiRequestLimit)];
-  const videoGuard = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: config.videoRequestsPer15MinPerIp,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    handler: (_req, _res, next) => next(new ApiError(429, 'rate_limited', 'Too many video searches. Please wait a few minutes.')),
-  });
-
+  app.use(cookieParser());
+  app.use('/v1', csrfGuard({ config }));
   app.use('/v1/identify', express.json({ limit: '3mb' }));
   app.use('/v1', express.json({ limit: '64kb' }));
-  app.use('/v1', createV1Router({ providers, aiGuard, videoGuard }));
+  app.use('/v1', loadSession({ config, authService }));
+  app.use('/v1', createV1Router({ config, providers, repos, authService, accountsService }));
 
   if (config.webDistDir && fs.existsSync(path.join(config.webDistDir, 'index.html'))) {
     const dist = config.webDistDir;
@@ -144,7 +137,7 @@ export function createApp({ config, providers, log = console }) {
     } else {
       log.error(JSON.stringify({ level: 'error', id: req.id, msg: 'unhandled error', error: err?.name, detail: err?.message }));
     }
-    res.status(status).json({ error: { code, message } });
+    res.status(status).json({ error: { code, message, ...(err?.details ? { details: err.details } : {}) } });
   });
 
   return app;
