@@ -68,10 +68,8 @@ export function createAuthRouter({ config, authService, repos }) {
     }),
   );
 
-  router.get('/session', (req, res) => {
-    if (!req.user) return res.status(401).json({ error: { code: 'unauthenticated', message: 'Not signed in.' } });
-    res.json({ user: req.user });
-  });
+  // "Who am I?" — answers 200 with user null for guests, so a signed-out visit isn't an error.
+  router.get('/session', (req, res) => res.json({ user: req.user ?? null }));
 
   return router;
 }

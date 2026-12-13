@@ -41,6 +41,10 @@ export async function verifyPassword(password, stored) {
 
 /** A precomputed hash used to keep sign-in timing the same when the username does not exist. */
 let dummyHash;
+/** Precompute the dummy hash at startup so the first unknown-user sign-in isn't slower than the rest. */
+export async function warmDummyHash() {
+  dummyHash ??= await hashPassword('not-a-real-password-for-timing-only');
+}
 export async function verifyAgainstDummy(password) {
   dummyHash ??= await hashPassword('not-a-real-password-for-timing-only');
   await verifyPassword(password, dummyHash);

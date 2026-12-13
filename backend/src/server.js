@@ -31,8 +31,35 @@ for (const [name, p] of Object.entries(providers)) {
 
 const context = createContext({ db, config });
 if ((await context.repos.users.countActiveAdmins()) === 0) {
-  log('warn', 'no administrator exists yet; create one with: npm run create-admin -- <username>');
+  // Optional first-run bootstrap for containers/CI. Applies only while no admin exists; the password
+  // must meet the policy and must be changed at first sign-in. Remove the variables afterwards.
+  const bootUser = process.env.BOOTSTRAP_ADMIN_USERNAME?.trim();
+  const bootPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+  if (bootUser && bootPassword) {
+    const { normaliseUsername } = await import('./services/auth.js');
+    const { hashPassword, passwordProblem } = await import('./services/passwords.js');
+    const username = normaliseUsername(bootUser);
+    const problem = passwordProblem(bootPassword, { username });
+    if (problem) throw new Error(`BOOTSTRAP_ADMIN_PASSWORD rejected: ${problem}`);
+    const existing = await context.repos.users.findByUsername(username);
+    if (!existing) {
+      const user = await context.repos.users.create(null, {
+        username,
+        displayName: username,
+        role: 'admin',
+        passwordHash: await hashPassword(bootPassword),
+        mustChangePassword: true,
+      });
+      await context.repos.audit.record({ actor: null, action: 'cli.admin_created', target: user, details: { via: 'bootstrap' } });
+      log('warn', 'bootstrap administrator created from environment; remove BOOTSTRAP_ADMIN_* now', { username });
+    }
+  } else {
+    log('warn', 'no administrator exists yet; create one with: npm run create-admin -- <username>');
+  }
 }
+
+const { warmDummyHash } = await import('./services/passwords.js');
+await warmDummyHash();
 
 const maintenance = createMaintenance({ repos: context.repos, config, log: { info: console.log, error: console.error } });
 maintenance.start();

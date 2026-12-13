@@ -36,7 +36,8 @@ export function stubProviders(overrides = {}) {
 // One in-memory PostgreSQL (PGlite) per test file; every await makeApp() starts from empty tables.
 let sharedDb;
 export async function testDb() {
-  sharedDb ??= await openDatabase({ dataDir: '' });
+  // TEST_DATABASE_URL runs the same tests against a real PostgreSQL server (CI job backend-postgres).
+  sharedDb ??= await openDatabase({ databaseUrl: process.env.TEST_DATABASE_URL || undefined, dataDir: '' });
   await sharedDb.query('TRUNCATE users, sessions, learning_state, audit_log, app_settings, ai_usage RESTART IDENTITY CASCADE');
   return sharedDb;
 }

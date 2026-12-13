@@ -79,7 +79,7 @@ export function validateState(input) {
   const trials = list(s.trials, 'trials', MAX_TRIALS * 2).map((t, i) => {
     const at = `trials[${i}]`;
     check(t && isId(t.uid) && isId(t.labId) && isStr(t.labTitle, 80) && isStr(t.setup, 500), at);
-    check(isNum(t.resultPercent, 0, 100) && isStr(t.limitingFactor ?? '', 80) && isNum(t.createdAt), at);
+    check(isNum(t.resultPercent, 0, 100) && isStr(t.limitingFactor ?? '', 120) && isNum(t.createdAt), at);
     check(t.explanation === undefined || isStr(t.explanation, 4000), at);
     const out = {
       uid: t.uid,

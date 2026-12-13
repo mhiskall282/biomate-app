@@ -68,13 +68,13 @@ describe('sign-in, sessions and lockout', () => {
     const { cookie } = await signIn(context, config, { username: 'boss', role: 'admin' });
     await request(app).get('/v1/auth/session').set('Cookie', cookie).expect(200);
     await db.query(`UPDATE sessions SET last_seen_at = now() - interval '31 minutes'`); // admin idle limit is 30 min
-    await request(app).get('/v1/auth/session').set('Cookie', cookie).expect(401);
+    assert.equal((await request(app).get('/v1/auth/session').set('Cookie', cookie).expect(200)).body.user, null);
   });
 
   it('logs out by deleting the server session', async () => {
     const { app, cookie } = await makeApp();
     await request(app).post('/v1/auth/logout').set('Cookie', cookie).expect(204);
-    await request(app).get('/v1/auth/session').set('Cookie', cookie).expect(401);
+    assert.equal((await request(app).get('/v1/auth/session').set('Cookie', cookie).expect(200)).body.user, null);
   });
 });
 
@@ -99,7 +99,7 @@ describe('temporary passwords and password changes', () => {
     assert.equal(weak.body.error.code, 'weak_password');
     await request(app).post('/v1/me/password').set('Cookie', cookie).send({ currentPassword: GOOD, newPassword: GOOD2 }).expect(204);
     await request(app).get('/v1/me/sessions').set('Cookie', cookie).expect(200);
-    await request(app).get('/v1/auth/session').set('Cookie', secondCookie).expect(401);
+    assert.equal((await request(app).get('/v1/auth/session').set('Cookie', secondCookie).expect(200)).body.user, null);
     assert.equal((await context.repos.users.findById(user.id)).mustChangePassword, false);
   });
 
@@ -189,7 +189,7 @@ describe('administration', () => {
     const learner = await signIn(context, config, { username: 'pupil' });
     await request(app).get('/v1/auth/session').set('Cookie', learner.cookie).expect(200);
     await request(app).patch(`/v1/admin/users/${learner.user.id}`).send({ status: 'disabled' }).expect(200);
-    await request(app).get('/v1/auth/session').set('Cookie', learner.cookie).expect(401);
+    assert.equal((await request(app).get('/v1/auth/session').set('Cookie', learner.cookie).expect(200)).body.user, null);
 
     const reset = await request(app).post(`/v1/admin/users/${learner.user.id}/reset-password`).expect(200);
     assert.ok(reset.body.temporaryPassword);
@@ -254,7 +254,7 @@ describe('my account and privacy rights', () => {
     assert.equal(list.body.sessions.length, 2);
     const other = list.body.sessions.find((s) => !s.current);
     await request(app).delete(`/v1/me/sessions/${other.id}`).expect(204);
-    await request(app).get('/v1/auth/session').set('Cookie', `${cookieName(config)}=${token}`).expect(401);
+    assert.equal((await request(app).get('/v1/auth/session').set('Cookie', `${cookieName(config)}=${token}`).expect(200)).body.user, null);
     await request(app).delete('/v1/me/sessions/zzzz').expect(404);
   });
 

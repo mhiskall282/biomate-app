@@ -46,12 +46,21 @@ const baseCsp = {
 
 // The bundled HTML labs predate the PWA and use inline scripts/handlers, so only
 // /sims/* (the HTML lab simulations) may run inline script. They load nothing from other origins.
-const appHelmet = helmet({ contentSecurityPolicy: { directives: baseCsp } });
-const labsHelmet = helmet({
-  contentSecurityPolicy: {
-    directives: { ...baseCsp, scriptSrc: ["'self'", "'unsafe-inline'"], scriptSrcAttr: ["'unsafe-inline'"] },
-  },
-});
+/**
+ * `upgrade-insecure-requests` only when the site is served over HTTPS: Safari/WebKit applies it even to
+ * http://localhost and LAN addresses, which would break a school server running on plain HTTP.
+ */
+function makeHelmets({ https }) {
+  const csp = { ...baseCsp, upgradeInsecureRequests: https ? [] : null };
+  return {
+    app: helmet({ contentSecurityPolicy: { directives: csp } }),
+    labs: helmet({
+      contentSecurityPolicy: {
+        directives: { ...csp, scriptSrc: ["'self'", "'unsafe-inline'"], scriptSrcAttr: ["'unsafe-inline'"] },
+      },
+    }),
+  };
+}
 
 export function createApp({ config, providers, db, context = createContext({ db, config }), log = console }) {
   const { repos, authService, accountsService } = context;
@@ -71,7 +80,8 @@ export function createApp({ config, providers, db, context = createContext({ db,
     next();
   });
 
-  app.use((req, res, next) => (req.path.startsWith('/sims/') ? labsHelmet(req, res, next) : appHelmet(req, res, next)));
+  const helmets = makeHelmets({ https: config.cookieSecure });
+  app.use((req, res, next) => (req.path.startsWith('/sims/') ? helmets.labs(req, res, next) : helmets.app(req, res, next)));
 
   // Liveness + readiness: also proves the database answers.
   app.get('/health', async (_req, res) => {

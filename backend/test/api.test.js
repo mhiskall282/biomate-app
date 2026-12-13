@@ -22,6 +22,13 @@ describe('health and security headers', () => {
     assert.equal(res.headers['access-control-allow-origin'], undefined);
   });
 
+  it('asks browsers to upgrade to HTTPS only when served over HTTPS (Safari breaks plain-HTTP LAN servers otherwise)', async () => {
+    const http = await makeApp();
+    assert.doesNotMatch((await request(http.app).get('/health')).headers['content-security-policy'], /upgrade-insecure-requests/);
+    const https = await makeApp({ env: { COOKIE_SECURE: '1' } });
+    assert.match((await request(https.app).get('/health')).headers['content-security-policy'], /upgrade-insecure-requests/);
+  });
+
   it('allows inline lab scripts and handlers only under /sims/', async () => {
     const { app } = await makeApp();
     const labs = await request(app).get('/sims/x.html');
