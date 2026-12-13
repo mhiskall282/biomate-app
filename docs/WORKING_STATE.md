@@ -1,15 +1,23 @@
 # Working State
 
-_Last updated: 2026-12-13_
+Updated 2026-12-13.
 
-- **Current milestone:** M0 Discovery complete → awaiting owner decisions D1–D8 (`MVP_ROADMAP.md`) before M1.
-- **Current feature:** none.
-- **Repo:** local git at `BioMate_2/BioMate`, branch `main`, baseline `a7c4451`. Not pushed. Remote `mhiskall282/biomate-app` is public and empty.
-- **Completed:** reconnaissance, baseline runs, Playwright lab audit, audits, architecture, ADRs 0001–0005, roadmap, test strategy, DoD.
-- **Outstanding:** D1–D8; M1 foundation (CLAUDE.md, `.claude/`, CI, test harness, dead-code removal).
-- **Known failures:** Android build blocked (no SDK); Photosynthesis `compareExperiment` undefined; Transport lab offline break; backend default token/open relay; proxy mode 401.
-- **Important decisions:** prototype docs moved to `docs/legacy/`; `.gitignore` hardened; `.gitattributes` forces LF (except `.bat`).
-- **Files being modified:** docs only.
-- **Last successful tests:** backend health/auth probes; 14/20 lab runs clean (see `TEST_RESULTS.md`).
-- **Next actions:** owner answers D1–D8 → M1.
-- **Workspace notes:** outer `BioMate_2/` (Android Studio template) and `BioMate_v1.0/.idea` are not part of the product and are not in git.
+## Works (verified, see TEST_RESULTS.md)
+- PWA: welcome, home dashboard (XP, streak, due reviews, recommendation, weekly challenge, badges), 24 topics with search, 7 labs, quizzes with mastery and spaced review, saved trials (explain, delete, print/PDF), glossary, settings (text size, contrast, feature status, delete all data), not-found page.
+- Offline after first visit: shell, topics, labs, glossary, progress, trials.
+- Backend v1 API with validation, rate limit, daily cap, CSP, 503 when unconfigured.
+- CI workflow, pre-commit secret scan, `.claude/` agents, rules and skills.
+
+## Needs owner action
+- **D3:** revoke and rotate the OpenAI key in `backend/.env.txt`, then delete that file.
+- **D8:** choose a host and set an OpenAI project budget; deploy with `docs/runbooks/deploy.md`.
+- Confirm Khaya subscription endpoint and language codes (R-11).
+
+## Partial / unverified
+- AI tutor, quiz generation, identify, translate and videos: built and tested against stubs; untested against live providers.
+- Real-device check (Android Chrome install, camera capture on Identify).
+
+## Next steps
+1. D3 + D8, deploy, run the production smoke test in `runbooks/deploy.md`.
+2. Check on one low-end Android phone (install to home screen, offline mode, camera).
+3. Post-MVP items in `MVP_ROADMAP.md`.

@@ -1,35 +1,28 @@
-# BioMate — Testing Strategy
+# BioMate — Testing Strategy (PWA)
 
-Baseline (2026-12-13): no meaningful automated tests exist (template `2+2` tests only). Coverage targets start with critical logic, not a global percentage.
+Updated 2026-12-13 (replaces the native-app strategy). Rules for writing tests: `.claude/rules/testing.md`.
 
-## 1. Unit tests (JVM, JUnit 4 — already on the classpath)
-Run: `./gradlew testDebugUnitTest`
-- Pure learning logic: quiz grading, mastery level/confidence, review scheduling (boundaries 70/90, cap), streak/XP/badges with an injected clock and timezone.
-- Request/response mapping, cache keys, validation helpers.
-- Target: 100 % of branches in the pure learning-logic classes.
+| Layer | Tool | Where | Command | Gate |
+|---|---|---|---|---|
+| Pure logic + IndexedDB store | vitest (node) + fake-indexeddb | `web/src/**/*.test.ts` | `cd web && npm test` | CI |
+| Backend API | node:test + supertest, providers stubbed | `backend/test/` | `cd backend && npm test` | CI |
+| Types / lint | tsc, eslint (react-hooks) | `web/` | `npm run typecheck`, `npm run lint` | CI |
+| Journeys | Playwright, desktop + Pixel 7 projects, real backend serving `dist`, AI stubbed with `page.route` | `web/e2e/` | `npm run build && PW_CHANNEL=msedge npx playwright test` | CI (chromium) |
+| Offline | Playwright with service workers allowed | `web/e2e/offline.spec.ts` | as above | CI |
+| Secrets | `scripts/secret-scan.sh` | repo | pre-commit hook + CI | CI |
 
-## 2. Integration tests
-- **Room:** DAO + migration tests (instrumented; run on device/CI emulator when available — D2).
-- **Backend:** `node:test` + `supertest` against the Express app with provider modules stubbed. Run: `cd backend && npm test`. Cover: valid request, invalid body (400), missing/wrong token (401), oversized body (413), rate limit (429), provider failure (502 `upstream_unavailable`), no stack trace leakage.
-- **Contract:** Android DTOs vs backend JSON shapes — shared example payloads in `backend/test/fixtures/` used by both sides.
+## Built-in guards on every E2E test
+Fails on: any console error, any page error, any request to another origin. Pages are checked for horizontal overflow.
 
-## 3. End-to-end
-- **HTML labs (Playwright, Edge/Chromium):** `npm run test:labs` — load each lab, interact with every control, assert no page errors online **and offline**, bridge calls fire, no horizontal overflow at 390 px and 1280 px. Screenshots on failure.
-- **Android journeys:** Compose UI tests (instrumented) for role choice, topic → lab, topic → quiz → mastery, trials export. Until a device/emulator is available these are executed manually from the checklist in §5 with screenshots.
+## Critical journeys
+See `features/mvp-learner-journeys.md`. Each maps to a spec file.
 
-## 4. Browser / device QA checklist
-No unexpected console errors · no failed critical requests · no dead buttons · readable at 200 % font scale · no clipped layouts on a 360 dp phone · offline behaviour correct.
+## Manual checks before a release
+- Real Android phone (Chrome): install to home screen, offline mode, camera capture on Identify, 200 % font.
+- Live providers with real keys: one tutor answer, one quiz, one translation, one identification (production smoke test in `runbooks/deploy.md`).
 
-## 5. Critical journeys
-1. First launch → choose role → Home (persisted after restart).
-2. Topics → topic → open lab → interact → AI explain (online) / friendly offline message.
-3. Topic → quiz → submit → mastery updated → review scheduled.
-4. Lab → save trial → My Trials → export PDF → share.
-5. Tutor: question → answer; backend down → readable error + retry.
-6. Translate text → result; offline → queued message.
+## Regression policy
+Every bug fix ships with a test that fails before the fix. Never weaken or skip a failing test to make CI pass.
 
-## 6. Regression policy
-Every bug fix ships with a test that fails before the fix. Never delete or weaken a failing test without written justification in the PR.
-
-## 7. Evidence
-Every milestone run is recorded in `TEST_RESULTS.md` (date, commit, command, passed/failed/skipped, limitations).
+## Evidence
+Every run that matters is recorded in `TEST_RESULTS.md` with date, commit, command and counts, and limitations are stated.

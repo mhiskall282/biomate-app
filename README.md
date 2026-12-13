@@ -1,62 +1,73 @@
 # BioMate
-### Culturally Responsive, AI-Powered Biology Learning — Native Android
 
-## Unified AI Architecture: "One BioMate AI"
+**Ghana SHS Biology: learn, experiment, ask.** BioMate is an offline-first Progressive Web App. Learners open it in any modern phone browser and can add it to their home screen. It needs no account, and learner data stays on the device.
 
-BioMate has transitioned from fragmented AI implementations to a **Unified Context-Aware Tutor Platform**. This architecture ensures that whether a learner is reading a topic, running a simulation, or taking a quiz, they are interacting with the same intelligent tutor that understands their entire educational journey.
+## What learners get
 
-### Core Architectural Principle
-> **One BioMate AI engine. Multiple educational contexts.**
+- **24 curriculum topics**, each with a summary, learning indicators, reference notes and subtopics. Works offline.
+- **7 interactive labs:** Photosynthesis, Membrane Transport, Mitosis, Meiosis, Genetics, Enzyme Kinetics and Food Web. All work offline after the first visit.
+- **Topic quizzes** with mastery levels and spaced review, plus XP, streaks and badges.
+- **Lab reports:** save experiment trials, get an AI explanation, and print or save them as a PDF.
+- **AI tutor** with Ghanaian examples and read-aloud.
+- **Translation** into Twi, Fante, Ewe, Ga, Dagbani and Gurene (GhanaNLP Khaya).
+- **Specimen identification** from a photo.
+- **Accessibility:** three text sizes, high contrast, keyboard and screen-reader friendly structure.
 
-- **Centralized AI Service (`BioMateAIService`)**: A single entry point for all AI functionality (tutoring, content generation, vision identification, and quiz generation).
-- **Structured Context Model (`BioMateAIContext`)**: Every AI request carries rich metadata: **Strand → Sub-strand → Topic → Concept**, along with real-time **Simulation State** and **Learner Mastery** data.
-- **Curriculum-First Grounding**: AI responses are strictly grounded in the Ghana SHS Biology curriculum, using standardized terminology and approved pedagogical scaffolding.
-- **Adaptive Remediation**: The engine automatically identifies weak topics from the learner's history and injects "Adaptive Notes" to simplify explanations or revisit prerequisites when needed.
-- **Ghanaian Contextualization**: Centralized system prompts (`BioMatePromptProvider`) ensure consistent use of local examples (e.g., cocoa farming, local ecosystems, Ghanaian school labs) to enhance scientific clarity without sacrificing scientific accuracy.
+AI features need internet and a configured server. When either is missing, the app says so plainly.
 
-## What's in this build
+## Architecture
 
-**Architecture:** ViewModel -> Repository -> Remote/Local data sources (centralized AI orchestration).
-- `data/repository/BioMateAIService.kt` — The master AI engine managing LLM orchestration and context injection.
-- `data/repository/BioMatePromptProvider.kt` — Centralized store for version-controlled pedagogical templates (System, Content, Quiz, Vision, Simulation).
-- `ui/components/SimulationAiPanel.kt` — A unified UI component used across all labs to provide context-aware hints and explanations.
-- `data/local/` — Room database with 12 tables tracking mastery, review schedules, and gamification deterministically.
-- `data/AppContainer.kt` — Manual DI container wiring the unified service architecture.
-
-## Interactive Simulations (5 of 9 built)
-
-`ui/screens/SimulationsScreen.kt` is a registry-driven gallery. **Five** simulations are fully built as working, context-aware interactives (no network needed for the core mechanic):
-
-- **Membrane Transport** (built): A scientifically accurate virtual lab modeling random molecular motion (Brownian motion) vs. net diffusion. Features selectively permeable membranes, water potential (kPa) calculations, and biological responses (lysis/plasmolysis) with live graphing and inquiry-based prediction tracking.
-- **Photosynthesis** (built): light/CO2/temperature/water sliders drive a live rate calculation modeled on the "law of limiting factors" with a live Canvas bar chart.
-- **Mitosis** (built): Sequencing activity for cell division stages.
-- **Genetics Cross** (built): live Punnett square generator for Monohybrid and Dihybrid inheritance.
-- **Enzyme Kinetics** (built): sliders modeling Michaelis-Menten saturation and denaturation threshold.
-- Food Web, Human Heart, Ecosystem Builder, Meiosis — stubbed or in development, ready to slot in via the unified AI panels.
-
-**Trial history + PDF lab reports:** Photosynthesis, Enzyme Kinetics, and Membrane Transport include "Save trial" functionality and optional "Explain with AI" buttons (routed through the unified `aiService`). "My Trials" lists every saved run and exports them to one PDF lab report.
-
-## Structured Specimen Identification
-
-`identifySpecimen` now uses OpenAI's vision completions via the unified `aiService` to provide structured JSON data (common name, scientific name, confidence, taxonomy, description, habitat/care) for photographed leaves, insects, or slides. Identifications are cached locally and shown on the Identify screen.
-
-## Adaptive Learning & Gamification
-
-- **Mastery-Based Personalization**: Every quiz result updates a rolling mastery record per topic. The AI uses this to provide targeted feedback or revisit prerequisites for "Developing" topics.
-- **Recommendation Engine**: Surfacing the weakest concepts on the Home dashboard for immediate remediation.
-- **Interval-Based Review**: Spaced repetition algorithm (1, 3, 7 day intervals) prioritizing application-style reasoning questions.
-- **Gamification**: XP, daily-use streaks, and rule-based badges awarded for study milestones.
-
-## Setup
-
-1. Open the project root in Android Studio (Koala or newer).
-2. Fill `local.properties` with your `OPENAI_API_KEY`, `KHAYA_API_KEY`, and `YOUTUBE_API_KEY`.
-3. Sync Gradle and run on a device or emulator (minSdk 24).
-
-## Security & Scaling
-
-Every API key is currently embedded in the app via `BuildConfig`. For production, the architecture is ready to switch to a **Backend Proxy** model:
 ```
-Android App  -->  BioMate Backend  -->  AI Providers (OpenAI/GhanaNLP/YouTube)
+web/       React + TypeScript PWA (Vite, Workbox, IndexedDB)
+backend/   Node/Express API — the only path to OpenAI, Khaya and YouTube; serves web/dist
+docs/      Audits, architecture, ADRs, roadmap, testing, runbooks
+legacy/    Original Kotlin/Compose Android prototype (frozen, reference only)
 ```
-`backend-example/server.js` provides a minimal reference for this proxy pattern.
+
+Provider API keys exist only in the server's environment; the browser never sees them. For details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [ADR-0006](docs/adr/0006-progressive-web-app.md).
+
+## Quick start (development)
+
+Requires Node 20+ (22 recommended).
+
+```bash
+# 1. backend (API on :3000)
+cd backend
+cp .env.example .env        # add your own keys; leave blank to run without AI
+npm ci
+npm start
+
+# 2. web (dev server on :5173, proxies /v1 and /health to :3000)
+cd ../web
+npm ci
+npm run dev
+```
+
+Production-like local run, with one origin and the service worker active:
+
+```bash
+cd web && npm run build
+cd ../backend && WEB_DIST_DIR=../web/dist npm start   # open http://localhost:3000
+```
+
+## Checks
+
+```bash
+cd backend && npm test
+cd web && npm run typecheck && npm run lint && npm test && npm run build
+cd web && npx playwright test     # add PW_CHANNEL=msedge to use installed Edge
+```
+
+CI runs all of these on every push and pull request; see `.github/workflows/ci.yml`. To enable the local secret-scan hook:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+## Deploying
+
+See [docs/runbooks/deploy.md](docs/runbooks/deploy.md). Before going live, set an OpenAI project budget limit. Use a freshly created key; never commit keys.
+
+## Status
+
+MVP feature-complete and verified with automated tests. See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for what was verified and what wasn't, and [docs/WORKING_STATE.md](docs/WORKING_STATE.md) for the current state.

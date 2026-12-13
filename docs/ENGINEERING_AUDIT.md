@@ -4,6 +4,8 @@ Date: 2026-12-13 · Baseline commit: `a7c4451` · Auditor: Claude Code (principa
 Evidence types: **code** (file:line), **run** (command executed on the audit machine), **browser** (Playwright on Edge 159).
 Severity: P0 critical · P1 high · P2 medium · P3 low.
 
+> **Status note (2026-12-13):** this audit describes the prototype baseline. The PWA rebuild (ADR-0006) addresses the findings; current status is tracked in `RISK_REGISTER.md` and `TEST_RESULTS.md`.
+
 ## 1. Current architecture
 ```
 Android app (Kotlin 1.9.24, Compose BOM 2024.06, AGP 8.5.0, Gradle wrapper 9.1.0)

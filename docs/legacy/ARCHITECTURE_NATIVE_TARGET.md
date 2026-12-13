@@ -1,3 +1,5 @@
+> **Superseded** by ADR-0006 (PWA). Kept for history; see `docs/ARCHITECTURE.md` for the current design.
+
 # BioMate — Target Architecture (MVP)
 
 Status: **Proposed** (2026-12-13), pending owner approval of the decisions in `MVP_ROADMAP.md` § Decisions. Prototype architecture is preserved in `docs/legacy/ARCHITECTURE_PROTOTYPE.md`.

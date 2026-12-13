@@ -21,3 +21,6 @@ No cross-device progress; no teacher live view in MVP.
 
 ## Consequences
 `AuthScreen` becomes a role chooser stored in DataStore/SharedPreferences; Settings persist; classroom routes removed from the backend and hidden in the app until a later milestone.
+
+## Note (2026-12-13, ADR-0006)
+The PWA has no classroom, so there is no role to choose. The persisted role chooser is replaced by a first-launch welcome screen (`onboarded` in `biomate.settings.v1`). The decision itself (no accounts) is unchanged.

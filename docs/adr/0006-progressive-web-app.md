@@ -44,3 +44,6 @@ Option 2.
 - ADR-0002 (backend-only provider access), ADR-0003 (Node backend), ADR-0004 (no accounts) still apply.
 - ADR-0005 (Room migrations) is superseded by versioned IndexedDB upgrades (`web/src/data/db.ts`).
 - Decisions D1 (SDK install) and D2 (device/emulator) from the roadmap are no longer needed.
+
+## Amendment (2026-12-13): no app token
+ADR-0003 planned a shared app token for the Android client. In a public web app that token would be in the page source and would add no protection, so the PWA uses none. Rate limiting per IP, a global daily AI cap, fixed model and token caps, and an OpenAI project budget (D8) bound abuse and cost instead.

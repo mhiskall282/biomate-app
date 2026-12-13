@@ -24,3 +24,42 @@ HTML lab details:
 - Transport: offline → CDN Chart.js blocked → `Chart is not defined`; graph blank, sim counters stay 0 (2 runs). Online desktop: one 404 console error (likely missing favicon; unverified).
 
 Known limitations: Android app behaviour is entirely unverified on this machine.
+
+## 2026-12-13 — PWA MVP (commits `d202e07`…`c9e3271`)
+Machine: Windows 10, Node 22.11.0, Microsoft Edge 159 (Playwright 1.66 `channel: msedge`). All results below were observed in this session.
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend unit/API | `cd backend && npm test` | ✅ 26/26 pass |
+| Backend prod deps | `npm audit` | ✅ 0 vulnerabilities |
+| Backend smoke (no keys) | `node src/server.js` + curl | ✅ `/health` → `features` all false; `/v1/tutor` → 503 `ai_not_configured` |
+| Web typecheck | `npm run typecheck` (app + node tsconfigs) | ✅ 0 errors |
+| Web lint | `npm run lint` | ✅ 0 problems (after fixing 4 react-hooks findings) |
+| Web unit | `npm test` (vitest) | ✅ 21/21 (logic 16, store 5 incl. concurrency) |
+| Web build | `npm run build` | ✅ JS 330 kB (104 kB gzip); SW precache 21 entries / 685 KiB |
+| Web prod deps | `npm audit --omit=dev` | ✅ 0 vulnerabilities |
+| Web all deps | `npm audit` | ⚠️ 4 moderate, dev/build-time only (glob/minimatch via workbox-build, eslint). Not shipped to users |
+| E2E journeys | `PW_CHANNEL=msedge npx playwright test` | ✅ **50/50** (25 tests × desktop + Pixel 7 projects) |
+| Secret scan | `bash scripts/secret-scan.sh` | ✅ clean; proven to block a planted fake key and a staged `.env.txt` |
+
+E2E coverage (every test also fails on any console error, page error, cross-origin request):
+welcome persistence · bottom nav + no horizontal overflow on 13 pages · not-found routes · security headers ·
+topic → quiz → 100 % → Secure, XP, badge, review persisted · wrong answers → Low + recommendation ·
+quiz 503 message + retry · topic AI context sent · 5 HTML labs: every button + slider, no script errors ·
+photosynthesis compare, save trial, AI explain with learner question, trials explain/delete ·
+transport chart uses vendored Chart.js · enzyme denaturation/limiting factor/save · food web hawk effect ·
+tutor 503 → retry → answer, offline disables send · translate request body · identify downscale to JPEG + history ·
+glossary search · settings persist + delete-all-data · **service worker: offline reload, topic, lab and glossary work**.
+
+Bugs found and fixed by this verification:
+1. Backend returned 500 for every SPA route — `res.sendFile` needs an absolute `WEB_DIST_DIR` (regression test added).
+2. Lab inline `onclick` handlers blocked by CSP `script-src-attr 'none'` (regression test added).
+3. Offline, `/labs/mitosis` served the raw lab HTML instead of the app (route/static path collision with Workbox clean URLs) — sims moved to `/sims/`.
+4. First visit not controlled by the service worker (no `clientsClaim`) — offline would fail until a reload.
+5. Secret-scan forbidden-file check silently passed because `grep -P` is unsupported in this locale — switched to ERE.
+
+Not verified (limitations):
+- Real OpenAI / Khaya / YouTube responses — no valid keys used (leaked key must not be used). AI flows are verified against stubs and the 503 path only.
+- Khaya endpoint and language codes (R-11).
+- A physical Android phone, iOS Safari, Firefox; screen readers (structure checked, not audited with NVDA/TalkBack).
+- CI on GitHub — the workflow has not run yet at the time of writing.
