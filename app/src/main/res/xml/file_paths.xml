@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exposes the app-private "exports" folder (where PdfExporter writes
+     lesson PDFs) via a content:// URI, so it can be attached to a share
+     Intent without granting broader file access. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-files-path name="exports" path="exports/" />
+</paths>

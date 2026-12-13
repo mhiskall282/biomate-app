@@ -1,0 +1,14 @@
+# Copy this file to "signing.properties" (project root) and fill in your
+# real keystore details. signing.properties is gitignored -- never commit
+# your real keystore password or file to source control.
+#
+# Don't have a keystore yet? Generate one first -- see SETUP.md's
+# "Release build & signing" section for the exact keytool command.
+# Guard that .jks file and these passwords carefully: if you lose them,
+# you permanently lose the ability to publish updates to the same Play
+# Store listing (Google can't recover or reset this for you).
+
+storeFile=../my-release-key.jks
+storePassword=REPLACE_ME
+keyAlias=biomate
+keyPassword=REPLACE_ME

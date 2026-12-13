@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioMate — Membrane Transport Lab</title>
+    <style>
+        body { margin: 0; background: #f0f7f4; color: #1b2e23; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .container { max-width: 450px; margin: auto; padding: 20px; }
+        .header { margin-bottom: 20px; }
+        .badge { display: inline-block; background: #dcedc8; color: #33691e; border-radius: 20px; padding: 5px 15px; font-weight: bold; font-size: 14px; margin-bottom: 10px; }
+        svg { width: 100%; height: 300px; background: #ffffff; border: 2px solid #c5e1a5; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .controls { margin-top: 20px; background: white; padding: 15px; border-radius: 12px; border: 1px solid #e0e0e0; }
+        .control-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 14px; }
+        input[type="range"] { width: 100%; accent-color: #558b2f; }
+        .mode-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .mode-btn { border: 1px solid #c5e1a5; background: white; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.2s; }
+        .mode-btn.active { background: #558b2f; color: white; border-color: #558b2f; }
+        .stats { display: flex; justify-content: space-between; margin-top: 15px; padding: 10px; background: #f9fdf9; border-radius: 8px; border: 1px dashed #aed581; font-size: 13px; }
+        .note { font-size: 12px; color: #616161; margin-top: 15px; line-height: 1.5; font-style: italic; }
+        .atp-flash { animation: flash 0.5s infinite alternate; }
+        @keyframes flash { from { opacity: 0.3; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="badge" id="modeBadge">Simple Diffusion</div>
+        <h2>Membrane Transport</h2>
+        <p style="font-size: 14px;">Observe how substances move across the cell membrane.</p>
+    </div>
+
+    <svg viewBox="0 0 400 300" id="labSvg">
+        <!-- Membrane -->
+        <rect x="0" y="140" width="400" height="20" fill="#aed581" stroke="#7cb342" stroke-width="1" />
+        <g id="phospholipids"></g>
+
+        <!-- Channels -->
+        <g id="proteins"></g>
+
+        <!-- Particles -->
+        <g id="particles"></g>
+
+        <!-- Labels -->
+        <text x="10" y="30" font-size="12" font-weight="bold" fill="#558b2f">OUTSIDE (Extracellular)</text>
+        <text x="10" y="280" font-size="12" font-weight="bold" fill="#558b2f">INSIDE (Intracellular)</text>
+
+        <!-- ATP label -->
+        <g id="atpGroup" style="visibility: hidden;">
+            <circle cx="200" cy="150" r="15" fill="#fbc02d" class="atp-flash" />
+            <text x="200" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#000">ATP</text>
+        </g>
+    </svg>
+
+    <div class="controls">
+        <div class="mode-selector">
+            <div class="mode-btn active" onclick="setMode('Simple Diffusion')">Simple Diffusion</div>
+            <div class="mode-btn" onclick="setMode('Facilitated')">Facilitated</div>
+            <div class="mode-btn" onclick="setMode('Osmosis')">Osmosis</div>
+            <div class="mode-btn" onclick="setMode('Active Transport')">Active Transport</div>
+        </div>
+
+        <div class="control-group" style="margin-top: 20px;">
+            <label id="outsideLabel">Outside Concentration: 80%</label>
+            <input type="range" id="outsideRange" min="0" max="100" value="80" oninput="updateValues()">
+        </div>
+
+        <div class="control-group">
+            <label id="insideLabel">Inside Concentration: 20%</label>
+            <input type="range" id="insideRange" min="0" max="100" value="20" oninput="updateValues()">
+        </div>
+
+        <div class="stats">
+            <div>Gradient: <span id="gradientVal">60%</span></div>
+            <div>Direction: <span id="directionVal">Outside → Inside</span></div>
+        </div>
+    </div>
+
+    <p class="note" id="educationalNote">
+        Simple Diffusion: Molecules move from high to low concentration directly through the phospholipid bilayer.
+    </p>
+</div>
+
+<script>
+    let mode = 'Simple Diffusion';
+    let particles = [];
+    const svg = document.getElementById('labSvg');
+    const particleGroup = document.getElementById('particles');
+    const proteinGroup = document.getElementById('proteins');
+    const lipidGroup = document.getElementById('phospholipids');
+
+    function initLipids() {
+        lipidGroup.innerHTML = '';
+        for(let i=0; i<400; i+=10) {
+            lipidGroup.innerHTML += `<circle cx="${i+5}" cy="138" r="4" fill="#8bc34a" />`;
+            lipidGroup.innerHTML += `<line x1="${i+5}" y1="142" x2="${i+5}" y2="158" stroke="#558b2f" stroke-width="1" />`;
+            lipidGroup.innerHTML += `<circle cx="${i+5}" cy="162" r="4" fill="#8bc34a" />`;
+        }
+    }
+
+    function setMode(newMode) {
+        mode = newMode;
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.textContent === newMode);
+        });
+        document.getElementById('modeBadge').textContent = newMode;
+
+        proteinGroup.innerHTML = '';
+        document.getElementById('atpGroup').style.visibility = (mode === 'Active Transport') ? 'visible' : 'hidden';
+
+        if(mode === 'Facilitated' || mode === 'Active Transport') {
+            proteinGroup.innerHTML = `
+                <rect x="180" y="130" width="40" height="40" rx="5" fill="#1976d2" opacity="0.8" />
+                <path d="M190 130 V170 M210 130 V170" stroke="white" stroke-width="2" />
+            `;
+        }
+
+        let notes = {
+            'Simple Diffusion': 'Simple Diffusion: Molecules move from high to low concentration directly through the phospholipid bilayer.',
+            'Facilitated': 'Facilitated Diffusion: Larger or polar molecules move through specific protein channels from high to low concentration.',
+            'Osmosis': 'Osmosis: Diffusion of water molecules across a semi-permeable membrane towards a higher solute concentration.',
+            'Active Transport': 'Active Transport: Molecules move against the concentration gradient (low to high) using energy (ATP) and carrier proteins.'
+        };
+        document.getElementById('educationalNote').textContent = notes[mode];
+        updateValues();
+    }
+
+    function updateValues() {
+        const out = document.getElementById('outsideRange').value;
+        const ins = document.getElementById('insideRange').value;
+        document.getElementById('outsideLabel').textContent = `Outside Concentration: ${out}%`;
+        document.getElementById('insideLabel').textContent = `Inside Concentration: ${ins}%`;
+
+        const grad = out - ins;
+        document.getElementById('gradientVal').textContent = `${Math.abs(grad)}%`;
+
+        let direction = "";
+        if (mode === 'Active Transport') {
+            direction = grad > 0 ? "Inside → Outside (Against)" : "Outside → Inside (Against)";
+        } else if (mode === 'Osmosis') {
+            direction = grad > 0 ? "Inside → Outside (Towards Solute)" : "Outside → Inside (Towards Solute)";
+        } else {
+            direction = grad > 0 ? "Outside → Inside" : grad < 0 ? "Inside → Outside" : "Equilibrium";
+        }
+        document.getElementById('directionVal').textContent = direction;
+
+        createParticles(out, ins);
+
+        // Notify native interface if it exists
+        if (window.BioMateInterface) {
+            window.BioMateInterface.onStateChanged(getSimulationState());
+        }
+    }
+
+    window.getSimulationState = function() {
+        return JSON.stringify({
+            mode: mode,
+            outsideConcentration: document.getElementById('outsideRange').value,
+            insideConcentration: document.getElementById('insideRange').value,
+            gradient: document.getElementById('gradientVal').textContent,
+            direction: document.getElementById('directionVal').textContent
+        });
+    };
+
+    function createParticles(outCount, insCount) {
+        particles = [];
+        particleGroup.innerHTML = '';
+
+        let color = mode === 'Osmosis' ? '#29b6f6' : '#ff7043';
+        let size = mode === 'Osmosis' ? 3 : 4;
+
+        // Outside particles
+        for(let i=0; i<outCount/2; i++) {
+            addParticle(Math.random()*400, Math.random()*120, color, size);
+        }
+        // Inside particles
+        for(let i=0; i<insCount/2; i++) {
+            addParticle(Math.random()*400, 180 + Math.random()*110, color, size);
+        }
+    }
+
+    function addParticle(x, y, color, size) {
+        const el = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        el.setAttribute("cx", x);
+        el.setAttribute("cy", y);
+        el.setAttribute("r", size);
+        el.setAttribute("fill", color);
+        particleGroup.appendChild(el);
+        particles.push({
+            el: el,
+            x: x,
+            y: y,
+            vx: (Math.random()-0.5) * 1,
+            vy: (Math.random()-0.5) * 1
+        });
+    }
+
+    function animate() {
+        const out = parseInt(document.getElementById('outsideRange').value);
+        const ins = parseInt(document.getElementById('insideRange').value);
+        const grad = out - ins;
+
+        particles.forEach(p => {
+            // Brownian motion
+            p.x += p.vx;
+            p.y += p.vy;
+
+            // Bias based on mode
+            if (mode === 'Active Transport') {
+                if (grad > 0 && p.y > 150) p.vy -= 0.05; // Up
+                if (grad < 0 && p.y < 150) p.vy += 0.05; // Down
+            } else if (mode === 'Osmosis') {
+                if (grad > 0) p.vy -= 0.02; // Up
+                if (grad < 0) p.vy += 0.02; // Down
+            } else {
+                if (grad > 0 && p.y < 150) p.vy += 0.02; // Down
+                if (grad < 0 && p.y > 150) p.vy -= 0.02; // Up
+            }
+
+            if (mode === 'Simple Diffusion') {
+            } else if (mode === 'Facilitated' || mode === 'Active Transport') {
+                if (p.y > 135 && p.y < 165) {
+                    if (p.x < 185 || p.x > 215) {
+                        p.vy *= -1;
+                        p.y = p.y < 150 ? 134 : 166;
+                    }
+                }
+            }
+
+            if(p.x < 0 || p.x > 400) p.vx *= -1;
+            if(p.y < 0 || p.y > 300) p.vy *= -1;
+
+            p.el.setAttribute("cx", p.x);
+            p.el.setAttribute("cy", p.y);
+        });
+        requestAnimationFrame(animate);
+    }
+
+    initLipids();
+    setMode('Simple Diffusion');
+    animate();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Android SDK path
+sdk.dir=C:\\Users\\YOUR_USERNAME\\AppData\\Local\\Android\\Sdk
+
+# Development only. For public releases, keep provider secrets on the backend.
+OPENAI_API_KEY=
+KHAYA_API_KEY=
+YOUTUBE_API_KEY=
+
+# Recommended production architecture
+USE_BACKEND_PROXY=false
+BACKEND_BASE_URL=
+
+# Khaya AI Translation API v2 base URL
+KHAYA_BASE_URL=https://translation-api.ghananlp.org/

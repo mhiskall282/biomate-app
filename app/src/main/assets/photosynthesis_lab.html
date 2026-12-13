@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Photosynthesis Lab</title>
+    <style>
+        :root{--bg:#06130e;--card:#10251b;--card2:#0a1b14;--text:#edfff5;--muted:#a9c7b8;--green:#5ee58c;--cyan:#5ed9e8;--blue:#73a9ff;--yellow:#ffd35e;--red:#ff7676}
+        *{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at 50% 0,#1b4b34 0,#07140f 48%);color:var(--text);font:15px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+        .app{max-width:760px;margin:auto;padding:18px 14px 35px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+        h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}.badge{padding:7px 10px;border:1px solid #2c6048;border-radius:999px;color:var(--green);font-size:11px}
+        .card{background:linear-gradient(180deg,#12291f,#0c1c16);border:1px solid #244b39;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 10px 30px #0005}
+        .sim{position:relative;height:370px;overflow:hidden;border-radius:16px;background:linear-gradient(#08213a 0 57%,#14552f 57% 100%)}
+        .sky-glow{position:absolute;inset:0;background:radial-gradient(circle at 78% 18%,#fff5a066 0,transparent 22%);pointer-events:none}
+        .sun{position:absolute;right:27px;top:22px;width:66px;height:66px;border-radius:50%;background:#ffd35e;box-shadow:0 0 25px #ffd35e,0 0 70px #ffd35e77;transition:.3s}
+        .sun-rays{position:absolute;right:8px;top:3px;width:105px;height:105px;border-radius:50%;border:2px dashed #ffd35e88;animation:spin 18s linear infinite}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .cloud{position:absolute;width:80px;height:25px;background:#eafff5;border-radius:30px;opacity:.45}
+        .cloud:before,.cloud:after{content:"";position:absolute;background:#eafff5;border-radius:50%}
+        .cloud:before{width:38px;height:38px;left:14px;top:-18px}.cloud:after{width:47px;height:47px;right:5px;top:-27px}
+        .cloud1{left:8%;top:50px}.cloud2{left:29%;top:83px;transform:scale(.7)}
+        .ground{position:absolute;bottom:0;width:100%;height:43%;background:linear-gradient(#145936 0,#0c3b25 45%,#092718 100%)}
+        .soil-layer{position:absolute;bottom:0;height:15%;width:100%;background:repeating-linear-gradient(0deg,#4d301d,#4d301d 7px,#583720 8px,#583720 14px)}
+        .plant{position:absolute;left:50%;bottom:38px;width:190px;height:270px;transform:translateX(-50%);transition:filter .5s,transform .5s}
+        .trunk{position:absolute;left:89px;bottom:0;width:13px;height:210px;border-radius:10px;background:linear-gradient(90deg,#452612,#8a592a,#4b2c16)}
+        .branch{position:absolute;height:7px;border-radius:8px;background:#704522;transform-origin:left center}
+        .b1{left:94px;bottom:140px;width:78px;transform:rotate(-27deg)}.b2{left:94px;bottom:108px;width:75px;transform:rotate(28deg)}.b3{left:93px;bottom:75px;width:62px;transform:rotate(-23deg)}
+        .leaf{position:absolute;width:66px;height:38px;border-radius:100% 0 100% 0;background:linear-gradient(135deg,#8cf58b,#237d43 55%,#0b4b28);box-shadow:inset -7px -5px 12px #063c1d;transform-origin:bottom left;animation:sway 4s ease-in-out infinite;transition:opacity .4s,filter .4s,transform .4s}
+        .leaf:after{content:"";position:absolute;width:48px;height:2px;background:#c7f7bd;left:8px;top:18px;transform:rotate(-20deg);opacity:.7}
+        .l1{left:125px;bottom:153px;transform:rotate(-22deg)}.l2{left:45px;bottom:137px;transform:rotate(205deg);animation-delay:.5s}
+        .l3{left:126px;bottom:119px;transform:rotate(20deg);animation-delay:1s}.l4{left:42px;bottom:104px;transform:rotate(195deg);animation-delay:1.4s}
+        .l5{left:119px;bottom:81px;transform:rotate(12deg);animation-delay:.8s}.l6{left:48px;bottom:69px;transform:rotate(202deg);animation-delay:1.8s}.l7{left:120px;bottom:43px;transform:rotate(15deg);animation-delay:.3s}
+        .root{position:absolute;bottom:42px;left:50%;width:95px;height:4px;background:#936039;border-radius:50%;transform-origin:left center}
+        .r1{transform:rotate(150deg)}.r2{transform:rotate(30deg)}.r3{transform:rotate(180deg);width:65px}
+        @keyframes sway{0%,100%{margin-left:0}50%{margin-left:3px}}
+        .mol{position:absolute;padding:5px 8px;border-radius:12px;font-size:11px;font-weight:800;z-index:5;transition:left .5s,top .5s,opacity .3s}
+        .co2{background:var(--cyan);color:#05232a}.water{background:var(--blue);color:#07162d}.o2{background:var(--yellow);color:#332500}
+        .co2.m1{left:7%;top:145px}.co2.m2{left:18%;top:210px}.water.m3{left:13%;bottom:65px}.water.m4{right:12%;bottom:70px}.o2.m5{right:16%;top:125px}.o2.m6{right:7%;top:200px}
+        .flow{position:absolute;left:12px;right:12px;bottom:10px;text-align:center;font-size:12px;color:#d9fff0;z-index:10;background:#06140ed9;padding:7px;border-radius:10px}
+        .status{position:absolute;left:12px;top:12px;z-index:10;padding:7px 10px;border-radius:99px;background:#06140ed9;border:1px solid #ffffff1f;font-size:11px}
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.control{padding:13px;background:#0a1914;border-radius:14px;border:1px solid #1e4333}
+        .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}.value{font-weight:800}.light{color:var(--yellow)}.c{color:var(--cyan)}.w{color:#83aaff}
+        input[type=range]{width:100%;accent-color:var(--green);cursor:pointer}
+        .result{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#0a1914;border-radius:14px;padding:13px}.metric b{display:block;font-size:24px;margin-top:4px}
+        .bar{height:9px;background:#1d342a;border-radius:99px;overflow:hidden;margin-top:9px}.fill{height:100%;width:0;background:var(--green);transition:.3s}
+        .warning{color:var(--red)}.good{color:var(--green)}.eq{text-align:center;font-weight:700;padding:11px;background:#091711;border-radius:12px;margin-top:10px}
+        .experiment{background:linear-gradient(135deg,#10291e,#091812);border:1px solid #2c6348}.experiment h3{margin-top:0}
+        .question{font-weight:700;font-size:16px}.hypothesis{color:var(--muted);line-height:1.5}.buttons{display:flex;gap:8px;flex-wrap:wrap}
+        button{border:0;border-radius:12px;padding:10px 13px;background:var(--green);color:#062013;font-weight:800;cursor:pointer;transition:.2s}
+        button:hover{transform:translateY(-1px);filter:brightness(1.08)}.secondary{background:#16392a;color:#dfffee;border:1px solid #2d6348}
+        .observation{margin-top:12px;padding:11px;background:#07140f;border-radius:12px;color:#cfe6dc;line-height:1.5}
+        .ai-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+        .ai-title{font-size:16px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:8px}
+        .chat-window{height:230px;overflow-y:auto;background:#07140f;border-radius:12px;padding:12px;border:1px solid #1a3a2b;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;scroll-behavior:smooth}
+        .chat-msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.45;white-space:pre-line}
+        .chat-msg.bot{align-self:flex-start;background:#102e21;color:#ecfff5;border-bottom-left-radius:2px;border:1px solid #1f4a35}
+        .chat-msg.user{align-self:flex-end;background:#246143;color:#fff;border-bottom-right-radius:2px}
+        .quick-prompts{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}
+        .chip{background:#0a1914;border:1px solid #244b39;color:var(--muted);font-size:11px;padding:6px 10px;border-radius:99px;white-space:nowrap;cursor:pointer}
+        .input-group{display:flex;gap:8px}.chat-input{flex:1;background:#0a1914;border:1px solid #244b39;border-radius:10px;padding:10px 12px;color:var(--text);font-size:13px;outline:none}
+        .chat-input:focus{border-color:var(--green)}.send-btn{padding:10px 16px;white-space:nowrap}.explain{line-height:1.55;color:#cfe6dc}.explain h3{color:var(--text)}
+        @media(max-width:520px){.grid,.result{grid-template-columns:1fr}.sim{height:340px}.head{align-items:flex-start}.badge{display:none}.plant{transform:translateX(-50%) scale(.9);transform-origin:bottom center}.input-group{flex-direction:column}.send-btn{width:100%}}
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="head">
+        <div><h1>🌿 Photosynthesis Lab</h1><div class="sub">Interactive light–CO₂–water investigation</div></div>
+        <div class="badge">BIOLOGY • SIMULATION</div>
+    </div>
+    <div class="card">
+        <div class="sim" id="plantScene">
+            <div class="sky-glow"></div>
+            <div class="status" id="sceneStatus">Photosynthesis active</div>
+            <div class="sun" id="sun"><div class="sun-rays"></div></div>
+            <div class="cloud cloud1"></div><div class="cloud cloud2"></div>
+            <div class="ground"></div><div class="soil-layer"></div>
+            <div class="plant" id="plant">
+                <div class="trunk"></div>
+                <div class="branch b1"></div><div class="branch b2"></div><div class="branch b3"></div>
+                <div class="leaf l1"></div><div class="leaf l2"></div><div class="leaf l3"></div>
+                <div class="leaf l4"></div><div class="leaf l5"></div><div class="leaf l6"></div><div class="leaf l7"></div>
+            </div>
+            <div class="root r1"></div><div class="root r2"></div><div class="root r3"></div>
+            <span class="mol co2 m1">CO₂</span><span class="mol co2 m2">CO₂</span>
+            <span class="mol water m3">H₂O</span><span class="mol water m4">H₂O</span>
+            <span class="mol o2 m5">O₂</span><span class="mol o2 m6">O₂</span>
+            <div class="flow">Adjust the environmental conditions and observe the plant response.</div>
+        </div>
+    </div>
+    <div class="card">
+        <h3 style="margin-top:0">🔬 Environmental controls</h3>
+        <div class="grid">
+            <div class="control">
+                <div class="row"><span class="light">☀ Light intensity</span><span id="lv" class="value">80%</span></div>
+                <input id="light" type="range" min="0" max="100" value="80">
+            </div>
+            <div class="control">
+                <div class="row"><span class="c">CO₂ availability</span><span id="cv" class="value">80%</span></div>
+                <input id="co2" type="range" min="0" max="100" value="80">
+            </div>
+            <div class="control">
+                <div class="row"><span class="w">💧 Water availability</span><span id="wv" class="value">80%</span></div>
+                <input id="water" type="range" min="0" max="100" value="80">
+            </div>
+            <div class="control">
+                <div class="row"><span>Simulation</span><button id="reset" class="secondary" type="button">Reset</button></div>
+                <small style="color:var(--muted)">The lowest input is treated as the limiting factor.</small>
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <h3 style="margin-top:0">📊 Photosynthetic output</h3>
+        <div class="result">
+            <div class="metric">Estimated rate<b id="rate">80%</b><div class="bar"><div id="ratebar" class="fill"></div></div></div>
+            <div class="metric">Limiting factor<b id="limit">Balanced</b><div class="bar"><div id="limitbar" class="fill"></div></div></div>
+        </div>
+        <div id="outputMessage" class="observation">The plant is receiving relatively favourable conditions.</div>
+        <div class="eq">6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂</div>
+        <button id="saveTrialBtn" style="margin-top:10px; width:100%; background:var(--card2); color:var(--green); border:1px solid var(--green)">💾 Save Trial</button>
+    </div>
+    <div class="card experiment">
+        <h3>🧪 Investigation mode</h3>
+        <div class="buttons">
+            <button onclick="experiment('light')" type="button">Test Light</button>
+            <button onclick="experiment('co2')" type="button">Test CO₂</button>
+            <button onclick="experiment('water')" type="button">Test Water</button>
+            <button class="secondary" onclick="compareExperiment()" type="button">Compare 20% vs 80%</button>
+        </div>
+        <div id="experimentResult" class="observation">Choose an investigation to begin.</div>
+    </div>
+    <div class="card">
+        <div class="ai-header"><div class="ai-title">🤖 AI Biology Assistant</div><span style="font-size:11px;color:var(--muted)">Context-aware</span></div>
+        <div class="chat-window" id="chatWindow">
+            <div class="chat-msg bot">Hello! Adjust the environment and ask me why the plant responds differently.</div>
+        </div>
+        <div class="quick-prompts">
+            <button class="chip" onclick="askPreset('Analyze my current setup')" type="button">🔍 Analyze setup</button>
+            <button class="chip" onclick="askPreset('Why is water important?')" type="button">💧 Why water?</button>
+            <button class="chip" onclick="askPreset('Explain photolysis')" type="button">⚡ Photolysis</button>
+        </div>
+        <div class="input-group">
+            <input type="text" id="userInput" class="chat-input" placeholder="Ask a biology question...">
+            <button class="send-btn" onclick="sendMessage()" type="button">Ask AI</button>
+        </div>
+    </div>
+</div>
+<script>
+    const els={light:document.getElementById('light'),co2:document.getElementById('co2'),water:document.getElementById('water')};
+    const vals={lv:document.getElementById('lv'),cv:document.getElementById('cv'),wv:document.getElementById('wv')};
+    function getState(){ return {light:+els.light.value,co2:+els.co2.value,water:+els.water.value}; }
+    function calculateRate(){ const s=getState(); return Math.min(s.light,s.co2,s.water); }
+    function getLimitingFactors(){
+      const s=getState(); const min=calculateRate();
+      const v=[["Light",s.light],["CO₂",s.co2],["Water",s.water]];
+      return v.filter(x=>x[1]===min).map(x=>x[0]);
+    }
+    function update(){
+      const s=getState(); const rate=calculateRate(); const limits=getLimitingFactors();
+      vals.lv.textContent=s.light+'%'; vals.cv.textContent=s.co2+'%'; vals.wv.textContent=s.water+'%';
+      document.getElementById('rate').textContent=rate+'%';
+      document.getElementById('ratebar').style.width=rate+'%';
+      document.getElementById('limit').textContent=rate===100?'None':limits.join(' + ');
+      document.getElementById('limitbar').style.width=rate+'%';
+      const b=0.55+s.light*.003+s.co2*.001+s.water*.001; const sat=0.65+rate/120;
+      document.getElementById('plant').style.filter=`brightness(${b}) saturate(${sat}) drop-shadow(0 8px 8px #0005)`;
+      document.getElementById('sun').style.opacity=0.25+s.light/125;
+      document.querySelectorAll('.mol').forEach(m=>m.style.opacity=0.1+rate/110);
+      let out=document.getElementById('outputMessage');
+      if(rate===0) out.textContent="Photosynthesis stopped. At least one essential input is absent.";
+      else if(rate<40) out.textContent=`Severe stress. ${limits.join(' and ')} is limiting the rate.`;
+      else out.textContent="Favourable conditions for photosynthesis.";
+    }
+    Object.values(els).forEach(e=>e.addEventListener('input',update));
+    document.getElementById('reset').onclick=()=>{els.light.value=80;els.co2.value=80;els.water.value=80;update();};
+    document.getElementById('saveTrialBtn').onclick=()=>{
+        if(window.Android){
+            const s=getState(); const r=calculateRate(); const l=getLimitingFactors().join('+');
+            window.Android.saveTrial(`L:${s.light}% C:${s.co2}% W:${s.water}%`, r, l);
+            alert("Trial saved!");
+        }
+    };
+    function experiment(v){ if(v==='light') els.light.value=20; if(v==='co2') els.co2.value=20; if(v==='water') els.water.value=20; update(); }
+    function appendMessage(t,s){
+        const w=document.getElementById('chatWindow'); const m=document.createElement('div');
+        m.className=`chat-msg ${s}`; m.textContent=t; w.appendChild(m); w.scrollTop=w.scrollHeight;
+    }
+    function sendMessage(){
+        const i=document.getElementById('userInput'); const t=i.value.trim(); if(!t) return;
+        appendMessage(t,'user'); i.value='';
+        if(window.Android){
+            const s=getState();
+            window.Android.explainTrial(`Light:${s.light} CO2:${s.co2} Water:${s.water}`, calculateRate(), getLimitingFactors().join('+'));
+        } else { setTimeout(()=>appendMessage("AI response would appear here in the app.",'bot'),500); }
+    }
+    window.setAIExplanation=(t)=>appendMessage(t,'bot');
+    function askPreset(t){ document.getElementById('userInput').value=t; sendMessage(); }
+    update();
+</script>
+</body>
+</html>

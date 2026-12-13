@@ -1,0 +1,16 @@
+{
+  "name": "biomate-backend-example",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Minimal, hardened reference proxy for BioMate -- see server.js for what this is and isn't.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BioMate — Membrane Transport Lab</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2e7d32;
+            --primary-light: #e8f5e9;
+            --secondary: #0288d1;
+            --accent: #f57c00;
+            --bg: #f8faf9;
+            --card: #ffffff;
+            --text: #212121;
+            --danger: #c62828;
+            --info: #0288d1;
+        }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; overflow-x: hidden; }
+        .container { max-width: 800px; margin: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+        /* Lab Viewport */
+        #lab-viewport { position: relative; width: 100%; height: 320px; background: #fff; border-radius: 16px; border: 2px solid #cfd8dc; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        canvas#simCanvas { width: 100%; height: 100%; display: block; }
+
+        /* UI Overlays */
+        .ui-overlay { position: absolute; inset: 0; pointer-events: none; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; }
+        .ui-top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .stats-panel { background: rgba(255,255,255,0.95); padding: 10px; border-radius: 12px; border: 1px solid #b0bec5; font-size: 11px; pointer-events: auto; backdrop-filter: blur(4px); min-width: 150px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 800; font-size: 9px; text-transform: uppercase; margin-bottom: 6px; }
+
+        .grad-viz { width: 140px; background: rgba(255,255,255,0.95); padding: 8px; border-radius: 12px; border: 1px solid #b0bec5; pointer-events: auto; backdrop-filter: blur(4px); }
+        .bar-container { height: 12px; background: #eceff1; border-radius: 6px; margin: 4px 0; overflow: hidden; border: 1px solid #cfd8dc; position: relative; }
+        .bar-fill { height: 100%; transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .bar-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: bold; color: #000; }
+
+        #net-arrow-container { position: absolute; top: 50%; left: 50%; width: 120px; height: 50px; margin-left: -60px; margin-top: -25px; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.5s; }
+        .arrow-text { font-size: 10px; font-weight: 800; color: #000; text-transform: uppercase; margin-bottom: 2px; background: rgba(255,255,255,0.8); padding: 2px 6px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+        /* Controls */
+        .controls-card { background: var(--card); padding: 16px; border-radius: 16px; border: 1px solid #eceff1; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+        .tabs-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
+        .tabs-scroll::-webkit-scrollbar { display: none; }
+        .tab { flex-shrink: 0; padding: 8px 16px; border: 1.5px solid #cfd8dc; background: #fafafa; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; color: #546e7a; }
+        .tab.active { background: var(--primary); color: white; border-color: var(--primary); box-shadow: 0 4px 8px rgba(46, 125, 50, 0.2); }
+
+        .sliders-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+        .control-item { display: flex; flex-direction: column; gap: 4px; }
+        label { font-size: 11px; font-weight: 700; color: #455a64; display: flex; justify-content: space-between; align-items: center; }
+        .val-pill { background: #f1f8e9; color: var(--primary); padding: 1px 6px; border-radius: 4px; font-size: 10px; }
+        input[type="range"] { width: 100%; accent-color: var(--primary); height: 6px; border-radius: 3px; }
+
+        /* Inquiry & Learning */
+        .inquiry-panel { margin-top: 12px; padding: 12px; border-radius: 12px; background: #fffde7; border: 1px solid #fff59d; position: relative; }
+        .inquiry-header { font-size: 12px; font-weight: 800; margin-bottom: 8px; color: #f57f17; display: flex; align-items: center; gap: 6px; }
+        .predict-row { display: flex; gap: 8px; }
+        .btn-predict { flex: 1; padding: 10px; font-size: 11px; font-weight: 700; border-radius: 8px; border: 1.5px solid #dce775; background: #fff; cursor: pointer; transition: 0.2s; }
+        .btn-predict.correct { background: #c8e6c9; border-color: #4caf50; color: #1b5e20; }
+        .btn-predict.wrong { background: #ffcdd2; border-color: #ef5350; color: #b71c1c; }
+
+        .mode-toggle { display: flex; background: #f1f1f1; border-radius: 10px; padding: 4px; margin-bottom: 10px; border: 1px solid #e0e0e0; }
+        .mode-opt { flex: 1; text-align: center; padding: 8px; font-size: 11px; font-weight: 700; cursor: pointer; border-radius: 8px; color: #757575; transition: 0.2s; }
+        .mode-opt.active { background: white; color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* Biological Cells */
+        .cell-overlay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 220px; height: 220px; pointer-events: none; display: none; }
+        .cell-animal { width: 100%; height: 100%; border-radius: 50%; border: 4px solid #ec407a; background: rgba(236, 64, 122, 0.1); transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275); display: flex; align-items: center; justify-content: center; position: relative; }
+        .animal-label { position: absolute; top: -20px; width: 100%; text-align: center; font-size: 10px; font-weight: bold; color: #ec407a; }
+        .nucleus { width: 45px; height: 45px; background: rgba(121, 85, 72, 0.5); border-radius: 50%; border: 2px solid #5d4037; }
+
+        .cell-plant { width: 100%; height: 100%; border: 6px solid #2e7d32; border-radius: 12px; background: #e8f5e9; position: relative; transition: all 0.8s; overflow: hidden; box-sizing: border-box; }
+        .plant-label { position: absolute; top: -20px; width: 100%; text-align: center; font-size: 10px; font-weight: bold; color: #2e7d32; }
+        .plant-membrane { position: absolute; inset: 4px; border: 2px solid #8bc34a; border-radius: 8px; background: rgba(139, 195, 74, 0.15); transition: all 0.8s; }
+        .vacuole { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #bbdefb; border: 2.5px solid #1e88e5; border-radius: 35%; transition: all 0.8s; }
+
+        .graph-box { margin-top: 12px; height: 180px; background: white; border-radius: 12px; padding: 12px; border: 1px solid #eceff1; display: none; }
+
+        .footer-btns { display: flex; gap: 8px; margin-top: 12px; }
+        .btn-action { flex: 1; padding: 12px; border-radius: 12px; border: none; font-weight: 700; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .btn-secondary { background: #eceff1; color: #455a64; }
+        .btn-primary { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        .btn-action:active { transform: scale(0.98); }
+
+        /* Animation for Lysis */
+        @keyframes lysis {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        .lysing { animation: lysis 0.5s forwards; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="mode-toggle">
+        <div id="opt-guided" class="mode-opt active" onclick="setAppMode('guided')">Guided Mode</div>
+        <div id="opt-exp" class="mode-opt" onclick="setAppMode('experimental')">Experimental Mode</div>
+    </div>
+
+    <div id="lab-viewport">
+        <canvas id="simCanvas"></canvas>
+
+        <!-- Biological Cell Components -->
+        <div id="cell-view" class="cell-overlay">
+            <div id="animal-cell" class="cell-animal">
+                <div class="animal-label" id="animal-status">Animal Cell</div>
+                <div class="nucleus"></div>
+            </div>
+            <div id="plant-cell" class="cell-plant">
+                <div class="plant-label" id="plant-status">Plant Cell (Turgid)</div>
+                <div id="plant-mem" class="plant-membrane">
+                    <div id="vacuole" class="vacuole"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ui-overlay">
+            <div class="ui-top">
+                <div class="stats-panel">
+                    <div class="badge" id="mode-badge" style="background: #e3f2fd; color: #0288d1;">Diffusion</div>
+                    <div id="stat-a">Side A (Ext): 0</div>
+                    <div id="stat-b">Side B (Int): 0</div>
+                    <div id="stat-wp" style="display:none; color:#0288d1; font-weight:800; margin-top:2px;">Ψw (A): 0 kPa</div>
+                    <div id="stat-status" style="margin-top:6px; font-weight:800; color:#c62828;">Net Movement Active</div>
+                </div>
+
+                <div class="grad-viz">
+                    <div style="font-size: 9px; font-weight:800; color:#607d8b; margin-bottom: 2px;">Concentration Gradient</div>
+                    A <div class="bar-container"><div id="bar-a" class="bar-fill" style="background: #ff7043; width: 0%;"></div><div class="bar-label" id="bar-a-label">0%</div></div>
+                    B <div class="bar-container"><div id="bar-b" class="bar-fill" style="background: #ff7043; width: 0%;"></div><div class="bar-label" id="bar-b-label">0%</div></div>
+                </div>
+            </div>
+
+            <div id="net-arrow-container">
+                <div class="arrow-text" id="arrow-label">Net Movement</div>
+                <svg viewBox="0 0 100 40" width="90" height="35">
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="0" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#000" />
+                        </marker>
+                    </defs>
+                    <line x1="10" y1="20" x2="80" y2="20" stroke="#000" stroke-width="6" marker-end="url(#arrowhead)" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls-card">
+        <div class="tabs-scroll">
+            <div class="tab active" onclick="setSimMode('diffusion')">Diffusion</div>
+            <div class="tab" onclick="setSimMode('osmosis')">Osmosis</div>
+            <div class="tab" onclick="setSimMode('selective')">Selective Permeability</div>
+            <div class="tab" onclick="setSimMode('animal')">Animal Cell Response</div>
+            <div class="tab" onclick="setSimMode('plant')">Plant Cell Response</div>
+        </div>
+
+        <div class="sliders-grid">
+            <div class="control-item">
+                <label>Temperature <span id="val-temp" class="val-pill">25°C</span></label>
+                <input type="range" id="rng-temp" min="0" max="100" value="25" oninput="handleInput()">
+            </div>
+            <div class="control-item">
+                <label>Conc. Gradient <span id="val-grad" class="val-pill">High</span></label>
+                <input type="range" id="rng-grad" min="0" max="100" value="80" oninput="handleInput()">
+            </div>
+            <div class="control-item">
+                <label>Membrane Thickness <span id="val-thick" class="val-pill">Thin</span></label>
+                <input type="range" id="rng-thick" min="4" max="50" value="10" oninput="handleInput()">
+            </div>
+            <div class="control-item">
+                <label>Membrane Pores <span id="val-area" class="val-pill">Large</span></label>
+                <input type="range" id="rng-area" min="10" max="100" value="90" oninput="handleInput()">
+            </div>
+            <div class="control-item">
+                <label>Medium Viscosity <span id="val-visc" class="val-pill">Low</span></label>
+                <input type="range" id="rng-visc" min="1" max="15" value="1" oninput="handleInput()">
+            </div>
+            <div class="control-item">
+                <label>Particle Size <span id="val-size" class="val-pill">Small</span></label>
+                <input type="range" id="rng-size" min="2" max="10" value="4" oninput="handleInput()">
+            </div>
+        </div>
+
+        <div class="inquiry-panel" id="inquiry-panel">
+            <div class="inquiry-header">
+                <span>💡</span> <span id="inquiry-text">Predict the direction of net movement:</span>
+            </div>
+            <div class="predict-row">
+                <button class="btn-predict" onclick="makePrediction('AtoB')">A → B (Net)</button>
+                <button class="btn-predict" onclick="makePrediction('BtoA')">B → A (Net)</button>
+                <button class="btn-predict" onclick="makePrediction('Equilibrium')">Equilibrium</button>
+            </div>
+        </div>
+
+        <div class="graph-box" id="graph-panel">
+            <canvas id="concChart"></canvas>
+        </div>
+
+        <div class="footer-btns">
+            <button class="btn-action btn-secondary" onclick="toggleAnalysis()">📊 Real-time Data</button>
+            <button class="btn-action btn-primary" onclick="resetExperiment()">🔄 Restart Experiment</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const arrow = document.getElementById('net-arrow-container');
+
+    let w, h;
+    let particles = [];
+    let state = {
+        appMode: 'guided',
+        simMode: 'diffusion',
+        temp: 25,
+        grad: 80,
+        thick: 10,
+        area: 90,
+        visc: 1,
+        size: 4,
+        historyA: [],
+        historyB: [],
+        ticks: 0,
+        predictionMade: false,
+        isLysed: false
+    };
+
+    let chart;
+
+    function init() {
+        resize();
+        window.addEventListener('resize', resize);
+        createParticles();
+        initChart();
+        requestAnimationFrame(loop);
+    }
+
+    function resize() {
+        w = canvas.width = canvas.offsetWidth;
+        h = canvas.height = canvas.offsetHeight;
+    }
+
+    class Particle {
+        constructor(x, y, type = 'solute') {
+            this.x = x;
+            this.y = y;
+            this.type = type; // 'solute', 'water'
+            this.r = type === 'water' ? 2 : state.size;
+            this.color = type === 'water' ? '#29b6f6' : '#ff7043';
+            this.initVelocity();
+        }
+
+        initVelocity() {
+            // Biologically accurate: Speed depends on Temperature (Kinetic Energy)
+            // v is proportional to sqrt(T/m)
+            const tempFactor = Math.sqrt((state.temp + 273) / 298); // Kelvin ratio
+            const mass = this.type === 'water' ? 1 : (state.size * state.size / 4);
+            const baseSpeed = (0.5 + Math.random() * 0.5) * tempFactor / (Math.sqrt(mass) * (state.visc * 0.2 + 0.8));
+
+            const angle = Math.random() * Math.PI * 2;
+            this.vx = Math.cos(angle) * baseSpeed;
+            this.vy = Math.sin(angle) * baseSpeed;
+        }
+
+        update() {
+            // Statistical Random Movement (Kinetic Energy)
+            // No intentional bias towards low concentration.
+            const jitterScale = (state.temp / 100) * 0.15;
+            this.vx += (Math.random() - 0.5) * jitterScale;
+            this.vy += (Math.random() - 0.5) * jitterScale;
+
+            // Apply Viscosity Drag
+            const drag = 1 - (state.visc * 0.005);
+            this.vx *= drag;
+            this.vy *= drag;
+
+            this.x += this.vx;
+            this.y += this.vy;
+
+            // Canvas Boundaries
+            if (this.x < this.r || this.x > w - this.r) { this.vx *= -1; this.x = Math.max(this.r, Math.min(w - this.r, this.x)); }
+            if (this.y < this.r || this.y > h - this.r) { this.vy *= -1; this.y = Math.max(this.r, Math.min(h - this.r, this.y)); }
+
+            // Membrane Interaction
+            const mCenter = w / 2;
+            const mHalf = state.thick / 2;
+            const mLeft = mCenter - mHalf;
+            const mRight = mCenter + mHalf;
+
+            // Selective Permeability & Surface Area
+            const gapSize = 40;
+            const membraneOpening = state.area / 100;
+
+            if (this.x + this.r > mLeft && this.x - this.r < mRight) {
+                const relativeY = this.y % gapSize;
+                const inGap = relativeY < (gapSize * membraneOpening);
+
+                let permeable = false;
+                if (inGap) {
+                    if (state.simMode === 'diffusion') permeable = true;
+                    else if (state.simMode === 'selective') permeable = (this.type === 'water');
+                    else if (state.simMode === 'osmosis' || state.simMode.includes('cell')) {
+                        // Water potential bias is purely statistical through random collisions,
+                        // but to show "net movement" reliably in a small particle count,
+                        // we let random movement do the work.
+                        permeable = (this.type === 'water');
+                    }
+                }
+
+                if (!permeable) {
+                    if (this.vx > 0 && this.x < mCenter) { this.x = mLeft - this.r; this.vx *= -1; }
+                    else if (this.vx < 0 && this.x > mCenter) { this.x = mRight + this.r; this.vx *= -1; }
+                } else {
+                    // Viscosity/Thickness resistance inside membrane
+                    this.vx *= 0.9;
+                }
+            }
+        }
+
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            if (this.type === 'solute') {
+                ctx.strokeStyle = '#bf360c';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
+    }
+
+    function createParticles() {
+        particles = [];
+        state.isLysed = false;
+        document.getElementById('animal-cell').classList.remove('lysing');
+        document.getElementById('animal-status').textContent = "Animal Cell";
+
+        const total = 140;
+        const countA = Math.floor(total * (state.grad / 100));
+        const countB = total - countA;
+
+        // Diffusion Mode: All are "solute" particles
+        // Osmosis/Cell Modes: Base population is "water", added solutes are "solute"
+        const primaryType = state.simMode === 'diffusion' ? 'solute' : 'water';
+
+        for (let i = 0; i < countA; i++) {
+            particles.push(new Particle(Math.random() * (w/2 - 25), Math.random() * h, primaryType));
+        }
+        for (let i = 0; i < countB; i++) {
+            particles.push(new Particle(w/2 + 25 + Math.random() * (w/2 - 50), Math.random() * h, primaryType));
+        }
+
+        // Add non-permeable solutes for Osmosis/Cell/Selective
+        if (state.simMode !== 'diffusion') {
+            const solutes = state.simMode.includes('cell') ? 60 : 40;
+            // Place most solutes on Side B (Inside) initially to set the gradient
+            for (let i = 0; i < solutes; i++) {
+                particles.push(new Particle(w/2 + 35 + Math.random() * (w/2 - 70), Math.random() * h, 'solute'));
+            }
+        }
+    }
+
+    function handleInput() {
+        state.temp = parseInt(document.getElementById('rng-temp').value);
+        state.grad = parseInt(document.getElementById('rng-grad').value);
+        state.thick = parseInt(document.getElementById('rng-thick').value);
+        state.area = parseInt(document.getElementById('rng-area').value);
+        state.visc = parseInt(document.getElementById('rng-visc').value);
+        state.size = parseInt(document.getElementById('rng-size').value);
+
+        document.getElementById('val-temp').textContent = state.temp + "°C";
+        document.getElementById('val-grad').textContent = state.grad > 65 ? "High" : (state.grad < 35 ? "Low" : "Med");
+        document.getElementById('val-thick').textContent = state.thick > 30 ? "Thick" : "Thin";
+        document.getElementById('val-area').textContent = state.area > 70 ? "Large" : (state.area < 40 ? "Small" : "Med");
+        document.getElementById('val-visc').textContent = state.visc > 10 ? "High" : "Low";
+        document.getElementById('val-size').textContent = state.size > 7 ? "Large" : "Small";
+
+        resetPredictions();
+        notifyNative();
+    }
+
+    function setSimMode(m) {
+        state.simMode = m;
+        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.textContent.toLowerCase().includes(m.slice(0,4))));
+        document.getElementById('mode-badge').textContent = m.charAt(0).toUpperCase() + m.slice(1);
+
+        // View components
+        const cellView = document.getElementById('cell-view');
+        cellView.style.display = m.includes('cell') ? 'block' : 'none';
+        document.getElementById('animal-cell').style.display = m === 'animal' ? 'flex' : 'none';
+        document.getElementById('plant-cell').style.display = m === 'plant' ? 'block' : 'none';
+        document.getElementById('stat-wp').style.display = m === 'osmosis' ? 'block' : 'none';
+
+        if (state.appMode === 'guided') {
+            const notes = {
+                diffusion: "Observe random motion. Net movement is from high to low concentration until dynamic equilibrium.",
+                osmosis: "Water moves towards Side B (Lower water potential) because solute particles cannot cross.",
+                selective: "Only small molecules (blue) can cross. This is critical for nutrient uptake in cells.",
+                animal: "In hypotonic solutions (low external solute), water enters. Animal cells lack a wall and may burst (Lysis).",
+                plant: "In hypotonic solutions, plant cells become turgid. In hypertonic, they undergo plasmolysis."
+            };
+            document.getElementById('inquiry-text').textContent = notes[m] || "Predict the movement:";
+        }
+
+        createParticles();
+        resetExperiment();
+    }
+
+    function setAppMode(m) {
+        state.appMode = m;
+        document.getElementById('opt-guided').classList.toggle('active', m === 'guided');
+        document.getElementById('opt-exp').classList.toggle('active', m === 'experimental');
+
+        if (m === 'experimental') {
+            document.getElementById('inquiry-text').textContent = "Experimental Mode: Set your own variables and observe the net diffusion rate.";
+        } else {
+            setSimMode(state.simMode);
+        }
+    }
+
+    function makePrediction(choice) {
+        if (state.predictionMade) return;
+
+        const diff = state.grad - 50;
+        let expected = 'Equilibrium';
+        if (state.simMode === 'osmosis' || state.simMode.includes('cell')) {
+            // In these modes, solutes are mostly on Side B, so water usually moves A to B.
+            expected = 'AtoB';
+        } else {
+            if (diff > 8) expected = 'AtoB';
+            else if (diff < -8) expected = 'BtoA';
+        }
+
+        const btns = document.querySelectorAll('.btn-predict');
+        btns.forEach(b => {
+            if (b.getAttribute('onclick').includes(choice)) {
+                b.classList.add(choice === expected ? 'correct' : 'wrong');
+            }
+        });
+
+        state.predictionMade = true;
+        if (window.BioMateInterface) {
+            window.BioMateInterface.onPrediction(choice, choice === expected);
+        }
+    }
+
+    function resetPredictions() {
+        document.querySelectorAll('.btn-predict').forEach(b => b.classList.remove('correct', 'wrong'));
+        state.predictionMade = false;
+    }
+
+    function resetExperiment() {
+        state.ticks = 0;
+        state.historyA = [];
+        state.historyB = [];
+        if (chart) {
+            chart.data.labels = [];
+            chart.data.datasets[0].data = [];
+            chart.data.datasets[1].data = [];
+            chart.update();
+        }
+        resetPredictions();
+        createParticles();
+    }
+
+    function toggleAnalysis() {
+        const p = document.getElementById('graph-panel');
+        p.style.display = p.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function initChart() {
+        const c = document.getElementById('concChart').getContext('2d');
+        chart = new Chart(c, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Side A', borderColor: '#2e7d32', backgroundColor: 'rgba(46,125,50,0.1)', data: [], tension: 0.4, pointRadius: 0, fill: true },
+                    { label: 'Side B', borderColor: '#ff7043', backgroundColor: 'rgba(255,112,67,0.1)', data: [], tension: 0.4, pointRadius: 0, fill: true }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { display: false },
+                    y: { beginAtZero: true, max: 180, grid: { color: '#eee' }, title: { display: true, text: 'Particle Count', font: { size: 10 } } }
+                },
+                plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10 } } } }
+            }
+        });
+    }
+
+    function loop() {
+        ctx.clearRect(0, 0, w, h);
+
+        // Draw Membrane Structure
+        const mCenter = w / 2;
+        const mHalf = state.thick / 2;
+        const mLeft = mCenter - mHalf;
+        const mRight = mCenter + mHalf;
+
+        ctx.fillStyle = 'rgba(236, 239, 241, 0.6)';
+        ctx.fillRect(mLeft, 0, state.thick, h);
+
+        // Draw Pores
+        ctx.fillStyle = '#90a4ae';
+        const gapSize = 40;
+        const membraneOpening = state.area / 100;
+        for (let y = 0; y < h; y += gapSize) {
+            ctx.fillRect(mLeft, y + (gapSize * membraneOpening), state.thick, gapSize * (1 - membraneOpening));
+        }
+
+        let countA = 0, countB = 0;
+        particles.forEach(p => {
+            p.update();
+            p.draw();
+            if (p.x < w/2) countA++; else countB++;
+        });
+
+        // Dashboard Stats
+        document.getElementById('stat-a').textContent = `Side A (Ext): ${countA}`;
+        document.getElementById('stat-b').textContent = `Side B (Int): ${countB}`;
+
+        const total = countA + countB;
+        const pctA = Math.round(countA / total * 100);
+        const pctB = Math.round(countB / total * 100);
+        document.getElementById('bar-a').style.width = pctA + '%';
+        document.getElementById('bar-b').style.width = pctB + '%';
+        document.getElementById('bar-a-label').textContent = pctA + '%';
+        document.getElementById('bar-b-label').textContent = pctB + '%';
+
+        const net = countA - countB;
+        const absNet = Math.abs(net);
+        const isEq = absNet < 12; // threshold for dynamic equilibrium
+        const statusEl = document.getElementById('stat-status');
+        statusEl.textContent = isEq ? "Dynamic Equilibrium Reached" : "Net Movement: " + (net > 0 ? "A → B" : "B → A");
+        statusEl.style.color = isEq ? "#2e7d32" : "#c62828";
+
+        // Net Movement Visualization (Arrow represents POPULATION trend, not individual path)
+        if (absNet > 8) {
+            arrow.style.opacity = 0.9;
+            arrow.style.transform = `translate(-50%, -50%) rotate(${net > 0 ? 0 : 180}deg) scale(${0.7 + absNet/150})`;
+            document.getElementById('arrow-label').textContent = "Net Flow: " + (net > 0 ? "Inward" : "Outward");
+        } else {
+            arrow.style.opacity = 0;
+        }
+
+        // Biological Systems Response
+        if (state.simMode === 'animal' && !state.isLysed) {
+            const cell = document.getElementById('animal-cell');
+            const target = 100 + (countB - countA) * 0.7;
+            cell.style.width = target + '%';
+            cell.style.height = target + '%';
+
+            const statusLabel = document.getElementById('animal-status');
+            if (target > 165) {
+                statusLabel.textContent = "Animal Cell: Lysis Imminent!";
+                cell.style.borderColor = 'red';
+                cell.style.background = 'rgba(255,0,0,0.2)';
+                if (target > 185) {
+                    state.isLysed = true;
+                    cell.classList.add('lysing');
+                    statusLabel.textContent = "Cell Lysed (Burst)";
+                }
+            } else if (target < 75) {
+                statusLabel.textContent = "Animal Cell: Crenated (Shrunken)";
+                cell.style.borderColor = '#546e7a';
+            } else {
+                statusLabel.textContent = "Animal Cell: Normal";
+                cell.style.borderColor = '#ec407a';
+                cell.style.background = 'rgba(236, 64, 122, 0.1)';
+            }
+        } else if (state.simMode === 'plant') {
+            const mem = document.getElementById('plant-mem');
+            const vac = document.getElementById('vacuole');
+            const shrinkage = Math.max(65, 100 + (countA - countB) * 0.5);
+            const vacSize = Math.max(15, 65 + (countB - countA) * 0.8);
+
+            mem.style.inset = (100 - shrinkage) / 6 + '%';
+            vac.style.width = vacSize + '%';
+            vac.style.height = vacSize + '%';
+
+            const statusLabel = document.getElementById('plant-status');
+            if (shrinkage < 85) {
+                statusLabel.textContent = "Plant Cell: Plasmolysis";
+                statusLabel.style.color = '#f57c00';
+            } else if (vacSize > 85) {
+                statusLabel.textContent = "Plant Cell: Fully Turgid";
+                statusLabel.style.color = '#1b5e20';
+            } else {
+                statusLabel.textContent = "Plant Cell: Normal";
+                statusLabel.style.color = '#2e7d32';
+            }
+        }
+
+        // Osmosis: Water Potential View
+        if (state.simMode === 'osmosis') {
+            // Ψw = Ψs + Ψp. Assume Ψp = 0 for the beaker.
+            // Solute Potential Ψs = -iCRT. Let's simplify for the learner.
+            const wpA = Math.round(-0.1 * countA * 10);
+            document.getElementById('stat-wp').textContent = `Ψw (Side A): ${wpA} kPa`;
+        }
+
+        // Data Graphing
+        state.ticks++;
+        if (state.ticks % 60 === 0) {
+            chart.data.labels.push("");
+            chart.data.datasets[0].data.push(countA);
+            chart.data.datasets[1].data.push(countB);
+            if (chart.data.labels.length > 25) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+                chart.data.datasets[1].data.shift();
+            }
+            chart.update('none');
+            if (state.ticks % 180 === 0) notifyNative();
+        }
+
+        requestAnimationFrame(loop);
+    }
+
+    function getSimData() {
+        return {
+            mode: state.simMode,
+            outsideConcentration: Math.round(particles.filter(p => p.x < w/2).length),
+            insideConcentration: Math.round(particles.filter(p => p.x >= w/2).length),
+            gradient: Math.abs(state.grad - 50) * 2 + "%",
+            direction: arrow.style.opacity > 0 ? document.getElementById('arrow-label').textContent : "None (Equilibrium)",
+            temperature: state.temp,
+            membraneThickness: state.thick,
+            surfaceArea: state.area,
+            viscosity: state.visc,
+            particleSize: state.size,
+            equilibrium: Math.abs(particles.filter(p => p.x < w/2).length - particles.filter(p => p.x >= w/2).length) < 12
+        };
+    }
+
+    function notifyNative() {
+        if (window.BioMateInterface) {
+            window.BioMateInterface.onStateChanged(JSON.stringify(getSimData()));
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>

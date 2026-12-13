@@ -1,0 +1,25 @@
+*.iml
+.gradle/
+/local.properties
+.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+signing.properties
+*.jks
+*.keystore
+app/build/
+node_modules/
+
+# --- added during audit 2026-12-13: never commit secrets or local machine files ---
+.env.*
+!.env.example
+*.env.txt
+local.properties.properties
+**/build/
+.kotlin/
+.gradle/
+captures/
