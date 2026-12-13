@@ -35,6 +35,9 @@ export function loadConfig(env = process.env) {
     // k-anonymity check against Have I Been Pwned (only 5 hex chars of a SHA-1 leave the server).
     pwnedPasswordCheck: env.PWNED_PASSWORD_CHECK !== '0',
 
+    // 32-byte key (base64 or hex) that encrypts API keys saved in the admin dashboard (ADR-0011).
+    settingsEncryptionKeyText: env.SETTINGS_ENCRYPTION_KEY?.trim() || '',
+
     openaiApiKey: env.OPENAI_API_KEY?.trim() || '',
     openaiModel: env.OPENAI_MODEL?.trim() || 'gpt-6-luna',
     khayaApiKey: env.KHAYA_API_KEY?.trim() || '',

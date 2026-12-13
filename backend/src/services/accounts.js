@@ -1,16 +1,36 @@
-// Account administration (admin role only) and the self-service privacy rights
+// Account administration (permission-checked, ADR-0010) and the self-service privacy rights
 // (export, correction, erasure) — ADR-0007, Ghana Data Protection Act 2012 (Act 843).
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { normaliseDisplayName, normaliseUsername } from './auth.js';
 import { generatePassphrase, hashPassword, verifyPassword } from './passwords.js';
+import { LEARNER_ROLE, SUPER_ADMIN_ROLE, hasPermission } from './permissions.js';
+import { canAssign, canManage } from './roles.js';
 import { EMPTY_STATE, mergeStates, validateState } from './sync.js';
 
-const ROLES = ['admin', 'learner'];
 const STATUSES = ['active', 'disabled'];
+const ROLE_ID_RE = /^[a-z][a-z0-9_]{1,39}$/;
+const PUBLIC_SETTINGS = ['registrationOpen', 'aiDailyLimitPerUser', 'auditRetentionDays'];
 export const MAX_BULK = 200;
 
 export function createAccountsService({ db, repos, authService }) {
-  const { users, sessions, audit, settings, learning, aiUsage } = repos;
+  const { users, sessions, audit, settings, learning, aiUsage, roles } = repos;
+
+  /** Checks the actor may give `roleId` to someone; returns the role. */
+  // `q` must be passed inside a transaction: PGlite has one connection, so a query outside it would wait forever.
+  async function assignableRole(actor, roleId, q) {
+    if (typeof roleId !== 'string' || !ROLE_ID_RE.test(roleId)) throw badRequest('Choose a valid role.');
+    const role = await roles.find(roleId, q);
+    if (!role) throw badRequest('That role does not exist.');
+    if (roleId !== LEARNER_ROLE && !hasPermission(actor, 'users.assign_roles')) {
+      throw forbidden('You need the "Change a user\'s role" permission to create staff accounts.');
+    }
+    if (!canAssign(actor, role)) throw forbidden(`You can't give the ${role.name} role: it has permissions you don't have.`);
+    return role;
+  }
+
+  function assertCanManage(actor, target) {
+    if (!canManage(actor, target)) throw forbidden(`You can't manage ${target.displayName}: their role has permissions you don't have.`);
+  }
 
   async function mustFind(id) {
     if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw notFound('User not found.');
@@ -22,8 +42,7 @@ export function createAccountsService({ db, repos, authService }) {
   async function createOne(actor, input, q) {
     const username = normaliseUsername(input.username);
     const displayName = normaliseDisplayName(input.displayName, username);
-    const role = input.role ?? 'learner';
-    if (!ROLES.includes(role)) throw badRequest('Role must be admin or learner.');
+    const role = (await assignableRole(actor, input.role ?? LEARNER_ROLE, q)).id;
     let temporaryPassword;
     let password = input.password;
     if (password === undefined || password === null || password === '') {
@@ -52,10 +71,10 @@ export function createAccountsService({ db, repos, authService }) {
   }
 
   async function assertNotLastAdmin(target, change) {
-    if (target.role !== 'admin' || target.status !== 'active') return;
+    if (target.role !== SUPER_ADMIN_ROLE || target.status !== 'active') return;
     const losesAdmin = change === 'delete' || change === 'demote' || change === 'disable';
     if (losesAdmin && (await users.countActiveAdmins()) <= 1) {
-      throw conflict('last_admin', 'This is the only active administrator. Create or enable another administrator first.');
+      throw conflict('last_admin', 'This is the only active super administrator. Create or enable another one first.');
     }
   }
 
@@ -73,7 +92,7 @@ export function createAccountsService({ db, repos, authService }) {
       const limit = Math.min(Math.max(Number.parseInt(query.limit ?? '25', 10) || 25, 1), 100);
       const page = Math.max(Number.parseInt(query.page ?? '1', 10) || 1, 1);
       const search = typeof query.search === 'string' ? query.search.trim().slice(0, 64) : '';
-      const role = ROLES.includes(query.role) ? query.role : undefined;
+      const role = query.role === 'staff' || (typeof query.role === 'string' && ROLE_ID_RE.test(query.role)) ? query.role : undefined;
       const status = STATUSES.includes(query.status) ? query.status : undefined;
       const { total, users: rows } = await users.list({ search, role, status, limit, offset: (page - 1) * limit });
       return { users: rows, total, page, pageSize: limit };
@@ -117,15 +136,24 @@ export function createAccountsService({ db, repos, authService }) {
 
     async update(actor, id, input) {
       const target = await mustFind(id);
+      assertCanManage(actor, target);
       const changes = {};
-      if (input.displayName !== undefined) changes.displayName = normaliseDisplayName(input.displayName);
-      if (input.role !== undefined) {
-        if (!ROLES.includes(input.role)) throw badRequest('Role must be admin or learner.');
-        if (target.id === actor.id && input.role !== 'admin') throw forbidden("You can't remove your own administrator role.");
-        if (input.role !== target.role && input.role === 'learner') await assertNotLastAdmin(target, 'demote');
+      const needEdit = () => {
+        if (!hasPermission(actor, 'users.edit')) throw forbidden('You need the "Rename, enable and disable users" permission.');
+      };
+      if (input.displayName !== undefined) {
+        needEdit();
+        changes.displayName = normaliseDisplayName(input.displayName);
+      }
+      if (input.role !== undefined && input.role !== target.role) {
+        if (!hasPermission(actor, 'users.assign_roles')) throw forbidden('You need the "Change a user\'s role" permission.');
+        if (target.id === actor.id) throw forbidden("You can't change your own role. Ask another administrator.");
+        await assignableRole(actor, input.role);
+        if (target.role === SUPER_ADMIN_ROLE) await assertNotLastAdmin(target, 'demote');
         changes.role = input.role;
       }
       if (input.status !== undefined) {
+        needEdit();
         if (!STATUSES.includes(input.status)) throw badRequest('Status must be active or disabled.');
         if (target.id === actor.id && input.status === 'disabled') throw forbidden("You can't disable your own account.");
         if (input.status === 'disabled') await assertNotLastAdmin(target, 'disable');
@@ -141,6 +169,7 @@ export function createAccountsService({ db, repos, authService }) {
 
     async resetPassword(actor, id) {
       const target = await mustFind(id);
+      assertCanManage(actor, target);
       const temporaryPassword = generatePassphrase();
       await users.setPassword(id, await hashPassword(temporaryPassword), { mustChange: true });
       await sessions.removeForUser(id);
@@ -150,6 +179,7 @@ export function createAccountsService({ db, repos, authService }) {
 
     async unlock(actor, id) {
       const target = await mustFind(id);
+      assertCanManage(actor, target);
       await users.unlock(id);
       await audit.record({ actor, action: 'admin.user_unlocked', target });
     },
@@ -157,6 +187,7 @@ export function createAccountsService({ db, repos, authService }) {
     async remove(actor, id) {
       const target = await mustFind(id);
       if (target.id === actor.id) throw forbidden('Use "Delete my account" in your own account settings.');
+      assertCanManage(actor, target);
       await assertNotLastAdmin(target, 'delete');
       await deleteUserAndData(target, actor, 'admin.user_deleted');
     },
@@ -171,7 +202,8 @@ export function createAccountsService({ db, repos, authService }) {
     },
 
     async getSettings() {
-      return settings.getAll();
+      const all = await settings.getAll();
+      return Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, all[k]]));
     },
 
     async updateSettings(actor, input) {
@@ -193,7 +225,7 @@ export function createAccountsService({ db, repos, authService }) {
       if (Object.keys(values).length === 0) throw badRequest('Nothing to change.');
       await settings.setMany(values);
       await audit.record({ actor, action: 'admin.settings_updated', details: values });
-      return settings.getAll();
+      return this.getSettings();
     },
 
     // ---------- self-service ----------

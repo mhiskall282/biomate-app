@@ -6,9 +6,9 @@ import { aiQuota, asyncRoute, requirePasswordCurrent, requireUser } from '../../
 import { createAdminRouter, createAuthRouter, createMeRouter } from './accounts.js';
 import { createAiRouter, LANGUAGES } from './ai.js';
 
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '1.2.0';
 
-export function createV1Router({ config, providers, repos, authService, accountsService }) {
+export function createV1Router({ config, providers, repos, authService, accountsService, rolesService, integrations }) {
   const router = express.Router();
   const limiter = (limit, message) =>
     rateLimit({
@@ -36,7 +36,7 @@ export function createV1Router({ config, providers, repos, authService, accounts
 
   router.use('/auth', createAuthRouter({ config, authService, repos }));
   router.use('/me', createMeRouter({ authService, accountsService }));
-  router.use('/admin', createAdminRouter({ accountsService }));
+  router.use('/admin', createAdminRouter({ accountsService, rolesService, integrations }));
 
   const aiGuard = [
     requireUser,

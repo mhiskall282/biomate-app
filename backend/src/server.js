@@ -4,9 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp, createContext } from './app.js';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db/index.js';
-import { createKhaya } from './providers/khaya.js';
-import { createOpenAI } from './providers/openai.js';
-import { createYouTube } from './providers/youtube.js';
+import { resolveEncryptionKey } from './security/secretBox.js';
 import { createMaintenance } from './services/maintenance.js';
 
 const log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, ...extra }));
@@ -20,16 +18,19 @@ if (config.production && !config.cookieSecure) throw new Error('Secure cookies a
 const db = await openDatabase({ databaseUrl: config.databaseUrl, dataDir: config.dataDir });
 log('info', 'database ready', { driver: db.kind, location: db.kind === 'pg' ? 'DATABASE_URL' : config.dataDir || 'memory' });
 
-const providers = {
-  openai: createOpenAI({ apiKey: config.openaiApiKey, model: config.openaiModel }),
-  khaya: createKhaya({ apiKey: config.khayaApiKey, baseUrl: config.khayaBaseUrl }),
-  youtube: createYouTube({ apiKey: config.youtubeApiKey }),
-};
-for (const [name, p] of Object.entries(providers)) {
-  if (!p.configured) log('warn', `${name} provider not configured; its features will return 503`);
-}
+const encryption = resolveEncryptionKey(config);
+if (encryption.warning) log('warn', encryption.warning);
+log('info', 'API key encryption', { source: encryption.source });
 
-const context = createContext({ db, config });
+const context = createContext({ db, config, encryptionKey: encryption.key });
+await context.init();
+const providers = context.integrations.providers;
+for (const name of ['openai', 'khaya', 'youtube']) {
+  if (!providers[name].configured) log('warn', `${name} is not configured; add its API key in Admin → Integrations (or the environment)`);
+}
+// Other server processes may change keys in the shared database; pick their changes up every minute.
+const reloadTimer = setInterval(() => context.integrations.reload().catch(() => {}), 60_000);
+reloadTimer.unref();
 if ((await context.repos.users.countActiveAdmins()) === 0) {
   // Optional first-run bootstrap for containers/CI. Applies only while no admin exists; the password
   // must meet the policy and must be changed at first sign-in. Remove the variables afterwards.
@@ -64,7 +65,7 @@ await warmDummyHash();
 const maintenance = createMaintenance({ repos: context.repos, config, log: { info: console.log, error: console.error } });
 maintenance.start();
 
-const server = createApp({ config, providers, db, context }).listen(config.port, () => {
+const server = createApp({ config, db, context }).listen(config.port, () => {
   log('info', 'BioMate server listening', { port: config.port });
 });
 
@@ -75,6 +76,7 @@ async function shutdown(signal) {
   closing = true;
   log('info', 'shutting down', { signal });
   maintenance.stop();
+  clearInterval(reloadTimer);
   server.close(async () => {
     await db.close().catch(() => {});
     process.exit(0);

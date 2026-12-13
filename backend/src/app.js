@@ -7,14 +7,21 @@ import cookieParser from 'cookie-parser';
 import { ApiError } from './errors.js';
 import { csrfGuard, loadSession } from './http/middleware.js';
 import { createAuditRepo, createAiUsageRepo, createLearningRepo, createSettingsRepo } from './repositories/misc.js';
+import { createIntegrationsRepo, createRolesRepo } from './repositories/roles.js';
 import { createSessionsRepo } from './repositories/sessions.js';
 import { createUsersRepo } from './repositories/users.js';
 import { createV1Router } from './routes/v1/index.js';
 import { createAccountsService } from './services/accounts.js';
 import { createAuthService } from './services/auth.js';
+import { createIntegrationsService } from './services/integrations.js';
+import { createRolesService } from './services/roles.js';
+import { createSecretBox, parseKey } from './security/secretBox.js';
 
-/** Wires repositories (data access) and services (business rules) for one database. */
-export function createContext({ db, config, fetchImpl = fetch }) {
+/**
+ * Wires repositories (data access) and services (business rules) for one database.
+ * `encryptionKey` (32 bytes) enables storing API keys from the dashboard; it defaults to SETTINGS_ENCRYPTION_KEY.
+ */
+export function createContext({ db, config, fetchImpl = fetch, encryptionKey = parseKey(config.settingsEncryptionKeyText), log = console }) {
   const repos = {
     users: createUsersRepo(db),
     sessions: createSessionsRepo(db),
@@ -22,10 +29,25 @@ export function createContext({ db, config, fetchImpl = fetch }) {
     settings: createSettingsRepo(db),
     learning: createLearningRepo(db),
     aiUsage: createAiUsageRepo(db),
+    roles: createRolesRepo(db),
+    integrations: createIntegrationsRepo(db),
   };
   const authService = createAuthService({ repos, config, fetchImpl });
   const accountsService = createAccountsService({ db, repos, authService });
-  return { repos, authService, accountsService };
+  const rolesService = createRolesService({ db, repos });
+  const integrations = createIntegrationsService({
+    config,
+    repos,
+    secretBox: encryptionKey ? createSecretBox(encryptionKey) : null,
+    fetchImpl,
+    log,
+  });
+  /** Loads database-held state (default roles, dashboard API keys). Call once after opening the database. */
+  async function init() {
+    await rolesService.seedDefaults();
+    await integrations.reload();
+  }
+  return { repos, authService, accountsService, rolesService, integrations, init };
 }
 
 const baseCsp = {
@@ -62,8 +84,10 @@ function makeHelmets({ https }) {
   };
 }
 
-export function createApp({ config, providers, db, context = createContext({ db, config }), log = console }) {
-  const { repos, authService, accountsService } = context;
+/** `providers` overrides the dashboard/environment-configured providers (tests inject stubs). */
+export function createApp({ config, providers: injected, db, context = createContext({ db, config }), log = console }) {
+  const { repos, authService, accountsService, rolesService, integrations } = context;
+  const providers = injected ?? integrations.providers;
   const app = express();
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
@@ -103,7 +127,7 @@ export function createApp({ config, providers, db, context = createContext({ db,
   app.use('/v1/identify', express.json({ limit: '3mb' }));
   app.use('/v1', express.json({ limit: '64kb' }));
   app.use('/v1', loadSession({ config, authService }));
-  app.use('/v1', createV1Router({ config, providers, repos, authService, accountsService }));
+  app.use('/v1', createV1Router({ config, providers, repos, authService, accountsService, rolesService, integrations }));
 
   if (config.webDistDir && fs.existsSync(path.join(config.webDistDir, 'index.html'))) {
     const dist = config.webDistDir;

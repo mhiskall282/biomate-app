@@ -21,8 +21,9 @@ export function createSessionsRepo(db) {
       const { rows } = await db.query(
         `SELECT s.id_hash, s.user_id, s.created_at, s.last_seen_at, s.expires_at,
                 u.id, u.username, u.display_name, u.role, u.status, u.must_change_password, u.settings,
-                u.guardian_consent, u.consent_at, u.created_at AS user_created_at, u.updated_at, u.last_login_at, u.locked_until
-         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = $1`,
+                u.guardian_consent, u.consent_at, u.created_at AS user_created_at, u.updated_at, u.last_login_at, u.locked_until,
+                r.name AS role_name, r.permissions AS role_permissions
+         FROM sessions s JOIN users u ON u.id = s.user_id JOIN roles r ON r.id = u.role WHERE s.id_hash = $1`,
         [hashToken(token)],
       );
       return rows[0] ?? null;

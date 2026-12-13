@@ -1,5 +1,6 @@
 // Cross-cutting HTTP concerns: session cookie, CSRF defence, authorisation, AI quotas.
 import { ApiError, forbidden, unauthorized } from '../errors.js';
+import { hasPermission } from '../services/permissions.js';
 
 export const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -79,10 +80,18 @@ export function requirePasswordCurrent(req, _res, next) {
   next();
 }
 
-export function requireRole(role) {
+/** Staff = anyone whose role grants at least one administrative permission (ADR-0010). */
+export function requireStaff(req, _res, next) {
+  if (!req.user) return next(unauthorized());
+  if (!req.user.isStaff) return next(forbidden());
+  next();
+}
+
+/** Allows the request when the user holds any one of the given permissions. */
+export function requirePermission(...permissions) {
   return (req, _res, next) => {
     if (!req.user) return next(unauthorized());
-    if (req.user.role !== role) return next(forbidden());
+    if (!permissions.some((p) => hasPermission(req.user, p))) return next(forbidden());
     next();
   };
 }

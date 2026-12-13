@@ -1,4 +1,5 @@
-// /v1/auth, /v1/me and /v1/admin — thin HTTP adapters over the auth and accounts services.
+// /v1/auth, /v1/me and /v1/admin — thin HTTP adapters over the auth, accounts, roles and integrations services.
+// Every admin route names the permission it needs (ADR-0010); services re-check ownership and escalation rules.
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { ApiError } from '../../errors.js';
@@ -6,7 +7,8 @@ import {
   asyncRoute,
   clearSessionCookie,
   requirePasswordCurrent,
-  requireRole,
+  requirePermission,
+  requireStaff,
   requireUser,
   setSessionCookie,
 } from '../../http/middleware.js';
@@ -139,56 +141,99 @@ export function createMeRouter({ authService, accountsService }) {
   return router;
 }
 
-export function createAdminRouter({ accountsService }) {
+export function createAdminRouter({ accountsService, rolesService, integrations }) {
   const router = express.Router();
-  router.use(noStore, requireRole('admin'), requirePasswordCurrent);
+  router.use(noStore, requireStaff, requirePasswordCurrent);
+  const can = requirePermission;
+  const route = (fn) => asyncRoute(fn);
 
-  router.get('/stats', asyncRoute(async (_req, res) => res.json(await accountsService.stats())));
-  router.get('/users', asyncRoute(async (req, res) => res.json(await accountsService.list(req.query))));
-  router.post(
-    '/users',
-    asyncRoute(async (req, res) => res.status(201).json(await accountsService.create(req.user, req.body))),
+  // Catalogue and roles: every staff member may read them (the UI needs them to label people and options).
+  router.get('/permissions', (_req, res) => res.json({ groups: rolesService.catalogue() }));
+  router.get('/roles', route(async (req, res) => res.json({ roles: await rolesService.list(), assignable: (await rolesService.assignable(req.user)).map((r) => r.id) })));
+  router.get('/roles/:id', route(async (req, res) => res.json({ role: await rolesService.get(req.params.id) })));
+  router.post('/roles', can('roles.manage'), route(async (req, res) => res.status(201).json({ role: await rolesService.create(req.user, req.body) })));
+  router.patch('/roles/:id', can('roles.manage'), route(async (req, res) => res.json({ role: await rolesService.update(req.user, req.params.id, req.body) })));
+  router.delete(
+    '/roles/:id',
+    can('roles.manage'),
+    route(async (req, res) => {
+      await rolesService.remove(req.user, req.params.id);
+      res.status(204).end();
+    }),
   );
+
+  router.get('/stats', can('dashboard.view'), route(async (_req, res) => res.json(await accountsService.stats())));
+
+  router.get('/users', can('users.view'), route(async (req, res) => res.json(await accountsService.list(req.query))));
+  router.post('/users', can('users.create'), route(async (req, res) => res.status(201).json(await accountsService.create(req.user, req.body))));
   router.post(
     '/users/bulk',
-    asyncRoute(async (req, res) => res.status(201).json({ created: await accountsService.bulkCreate(req.user, req.body) })),
+    can('users.create'),
+    route(async (req, res) => res.status(201).json({ created: await accountsService.bulkCreate(req.user, req.body) })),
   );
-  router.get('/users/:id', asyncRoute(async (req, res) => res.json(await accountsService.get(req.params.id))));
+  router.get('/users/:id', can('users.view'), route(async (req, res) => res.json(await accountsService.get(req.params.id))));
+  // Field-level checks (users.edit for name/status, users.assign_roles for role) happen in the service.
   router.patch(
     '/users/:id',
-    asyncRoute(async (req, res) => res.json({ user: await accountsService.update(req.user, req.params.id, req.body ?? {}) })),
+    can('users.edit', 'users.assign_roles'),
+    route(async (req, res) => res.json({ user: await accountsService.update(req.user, req.params.id, req.body ?? {}) })),
   );
   router.post(
     '/users/:id/reset-password',
-    asyncRoute(async (req, res) => res.json(await accountsService.resetPassword(req.user, req.params.id))),
+    can('users.passwords'),
+    route(async (req, res) => res.json(await accountsService.resetPassword(req.user, req.params.id))),
   );
   router.post(
     '/users/:id/unlock',
-    asyncRoute(async (req, res) => {
+    can('users.passwords'),
+    route(async (req, res) => {
       await accountsService.unlock(req.user, req.params.id);
       res.status(204).end();
     }),
   );
   router.delete(
     '/users/:id',
-    asyncRoute(async (req, res) => {
+    can('users.delete'),
+    route(async (req, res) => {
       await accountsService.remove(req.user, req.params.id);
       res.status(204).end();
     }),
   );
+
   router.get(
     '/audit',
-    asyncRoute(async (req, res) => {
+    can('audit.view'),
+    route(async (req, res) => {
       const limit = Math.min(Math.max(Number.parseInt(req.query.limit ?? '50', 10) || 50, 1), 200);
       const page = Math.max(Number.parseInt(req.query.page ?? '1', 10) || 1, 1);
       const action = typeof req.query.action === 'string' && /^[a-z._]{1,40}$/.test(req.query.action) ? req.query.action : undefined;
       res.json({ ...(await accountsService.audit({ limit, offset: (page - 1) * limit, action })), page, pageSize: limit });
     }),
   );
-  router.get('/settings', asyncRoute(async (_req, res) => res.json({ settings: await accountsService.getSettings() })));
+
+  router.get('/settings', can('settings.manage'), route(async (_req, res) => res.json({ settings: await accountsService.getSettings() })));
   router.patch(
     '/settings',
-    asyncRoute(async (req, res) => res.json({ settings: await accountsService.updateSettings(req.user, req.body ?? {}) })),
+    can('settings.manage'),
+    route(async (req, res) => res.json({ settings: await accountsService.updateSettings(req.user, req.body ?? {}) })),
+  );
+
+  // API keys for OpenAI, Khaya and YouTube. Keys go in, never come out (only the last 4 characters).
+  router.get('/integrations', can('integrations.manage'), (_req, res) => res.json(integrations.list()));
+  router.patch(
+    '/integrations/:provider',
+    can('integrations.manage'),
+    route(async (req, res) => res.json({ integration: await integrations.update(req.user, req.params.provider, req.body ?? {}) })),
+  );
+  router.delete(
+    '/integrations/:provider/key',
+    can('integrations.manage'),
+    route(async (req, res) => res.json({ integration: await integrations.removeKey(req.user, req.params.provider) })),
+  );
+  router.post(
+    '/integrations/:provider/test',
+    can('integrations.manage'),
+    route(async (req, res) => res.json({ result: await integrations.test(req.user, req.params.provider, req.body ?? {}) })),
   );
   return router;
 }

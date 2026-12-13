@@ -42,13 +42,14 @@ export function createAuthService({ repos, config, fetchImpl = fetch, now = () =
     }
   }
 
-  function policyFor(role) {
-    return role === 'admin' ? config.sessions.admin : config.sessions.learner;
+  // Anyone with an administrative permission gets the short staff session (ADR-0007, ADR-0010).
+  function policyFor(user) {
+    return user.isStaff ? config.sessions.admin : config.sessions.learner;
   }
 
   async function startSession(user, userAgent) {
     const token = crypto.randomBytes(32).toString('base64url'); // 256 bits from a CSPRNG
-    const { maxMs } = policyFor(user.role);
+    const { maxMs } = policyFor(user);
     await sessions.create({ token, userId: user.id, expiresAt: new Date(now() + maxMs), userAgent });
     return { token, maxAgeMs: maxMs };
   }
@@ -97,14 +98,14 @@ export function createAuthService({ repos, config, fetchImpl = fetch, now = () =
       const row = await sessions.findWithUser(token);
       if (!row) return null;
       const t = now();
-      const { idleMs } = policyFor(row.role);
+      const user = toPublicUser({ ...row, created_at: row.user_created_at });
+      const { idleMs } = policyFor(user);
       const expired = new Date(row.expires_at).getTime() <= t || new Date(row.last_seen_at).getTime() + idleMs <= t;
       if (expired || row.status !== 'active') {
         await sessions.remove(row.id_hash);
         return null;
       }
       if (t - new Date(row.last_seen_at).getTime() > TOUCH_INTERVAL_MS) await sessions.touch(row.id_hash);
-      const user = toPublicUser({ ...row, created_at: row.user_created_at });
       return { user, idHash: row.id_hash };
     },
 
