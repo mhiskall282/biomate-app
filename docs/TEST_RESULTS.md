@@ -62,7 +62,7 @@ Not verified (limitations):
 - Real OpenAI / Khaya / YouTube responses — no valid keys used (leaked key must not be used). AI flows are verified against stubs and the 503 path only.
 - Khaya endpoint and language codes (R-11).
 - A physical Android phone, iOS Safari, Firefox; screen readers (structure checked, not audited with NVDA/TalkBack).
-- CI on GitHub — the workflow has not run yet at the time of writing.
+- ~~CI on GitHub~~ — now verified: run [49138179049](https://github.com/mhiskall282/biomate-app/actions/runs/49138179049) on `b36b059` passed all jobs (secret-scan, backend, web incl. Playwright chromium).
 
 ### Independent code review (2026-12-13)
 A separate read-only reviewer found no high-severity issues (postMessage validation, XSS and CSP held up). Every medium and low finding was confirmed against the code and fixed, with tests:
