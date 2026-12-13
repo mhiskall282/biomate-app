@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Blocks the commit if staged changes contain credential-like text or secret files.
+exec bash scripts/secret-scan.sh --staged
