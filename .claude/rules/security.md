@@ -7,7 +7,8 @@
 - **Sessions:** 256-bit random token, only SHA-256 stored; HttpOnly, SameSite=Lax, Secure + `__Host-` over HTTPS; role-based idle/absolute limits; revoke on password change, reset, disable and role change.
 - **Brute force:** lockout after 5 failures for 15 min, auth IP rate limit, identical errors and dummy hashing for unknown users.
 - **CSRF:** `csrfGuard` on `/v1` (Fetch Metadata + Origin/`PUBLIC_ORIGIN` + JSON-only bodies). No CORS.
-- **Authorisation:** `requireRole('admin')` on admin routes; services forbid self-demotion/disable/delete and removing the last active admin; `/me` routes act only on `req.user`.
+- **Authorisation (ADR-0010):** `requirePermission(...)` on admin routes. Services enforce: grant only permissions you hold; never edit your own role; manage only users/roles whose permissions are a subset of yours; only super admins manage `admin`; never remove the last active super admin; no self-demotion/disable/delete. `/me` routes act only on `req.user`.
+- **Dashboard API keys (ADR-0011):** AES-256-GCM via `security/secretBox.js` with `SETTINGS_ENCRYPTION_KEY` (provider as AAD). Never return, log or audit key material; only `last4`. Test calls must be minimal.
 - **Abuse/cost:** per-user daily AI quota + persistent global cap, per-IP limits, body size limits, fixed model and token caps, moderation of tutor input and output. `TRUST_PROXY=1` only behind exactly one proxy, with the Node port unreachable from outside.
 - **Prompt injection:** learner text goes inside `<learner_data>` tags and the system prompt treats it as data. Structured outputs use strict JSON schema and are validated server-side.
 - **Headers:** helmet everywhere; strict CSP (`script-src 'self'`, `connect-src 'self'`, `img-src` adds only `data:`, `blob:`, `https://i.ytimg.com`); only `/sims/*` gets `'unsafe-inline'`; `upgrade-insecure-requests` only over HTTPS. No `x-powered-by`.

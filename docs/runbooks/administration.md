@@ -18,13 +18,17 @@ The command prints a temporary password once. Sign in at `/sign-in`; BioMate mak
 
 ## Everyday tasks (in the app, Admin)
 
+Full administrator guides: [docs/guides/admin/](../guides/admin/README.md). The tabs a person sees depend on their role's permissions.
+
 | Task | Where |
 |---|---|
 | Add a learner / a class | Admin → Users → Add a user / Add a class (`username, Display Name` per line). Print the slips; passwords are shown once |
 | Learner forgot their password | open the user → Reset password → give them the new temporary password |
 | "Account locked" | open the user → Unlock (or wait 15 minutes) |
 | Learner left the school | Disable account (keeps data) or Delete account (erases it) |
-| Add another administrator | create the user with role Administrator, or open a learner → Make administrator |
+| Add staff (another super administrator, account manager, support…) | Admin → Users → Add a user → choose the role; or open a person → Role → Change role. See [roles and permissions](../guides/admin/roles-and-permissions.md) |
+| Create or change a role | Admin → Roles & permissions: tick the permissions |
+| Add, test or switch off an API key | Admin → Integrations ([step by step](../guides/admin/integrations.md)) |
 | Turn self sign-up on/off, set the AI limit, audit retention | Admin → Settings |
 | Investigate | Admin → Audit log (filter by event) |
 

@@ -46,7 +46,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph http[HTTP layer — src/http, src/routes/v1]
-    mw[middleware.js<br/>loadSession · csrfGuard · requireUser · requireRole · requirePasswordCurrent · aiQuota]
+    mw[middleware.js<br/>loadSession · csrfGuard · requireUser · requireStaff · requirePermission · requirePasswordCurrent · aiQuota]
     r1[routes/v1/index.js<br/>system/status · mounts routers · 404]
     r2[routes/v1/accounts.js<br/>/auth · /me · /admin]
     r3[routes/v1/ai.js<br/>/tutor · /quiz · /identify · /translate · /videos]
@@ -57,18 +57,24 @@ flowchart TB
     sync[sync.js<br/>validate + deterministic merge (pure)]
     pw[passwords.js<br/>scrypt, policy, HIBP, passphrases]
     mnt[maintenance.js<br/>retention purge]
+    perm[permissions.js + roles.js<br/>permission catalogue, roles, escalation rules]
+    integ[integrations.js<br/>encrypted dashboard keys, hot reload, test connection]
   end
   subgraph repo[Repositories — SQL only, src/repositories]
     users[users.js]
     sess[sessions.js]
     misc[misc.js<br/>audit · settings · learning · aiUsage]
+    roles[roles.js<br/>roles · integrations]
   end
-  prov[Providers — src/providers<br/>openai.js · khaya.js · youtube.js · http.js]
+  prov[Providers — src/providers<br/>openai.js · khaya.js · youtube.js · http.js · verify.js]
+  box[security/secretBox.js<br/>AES-256-GCM]
   dbl[src/db<br/>adapter (pg | PGlite) + migrations]
 
   mw --> svc
   r2 --> svc
   r3 --> prov
+  integ --> prov
+  integ --> box
   svc --> repo
   repo --> dbl
 ```
@@ -86,7 +92,7 @@ All endpoints live under `/v1` (`API_VERSION` 1.1.0 reported by `GET /v1/system/
 | System | `GET /health` (liveness + DB readiness) · `GET /v1/system/status` | anyone |
 | Auth | `POST /v1/auth/login` · `POST /v1/auth/logout` · `POST /v1/auth/register` (only if an admin allows it) · `GET /v1/auth/session` (200, `user` or `null`) | anyone |
 | Me | `GET/PATCH /v1/me` · `POST /v1/me/password` · `GET /v1/me/sessions` · `DELETE /v1/me/sessions/:id` · `GET /v1/me/export` · `POST /v1/me/delete` · `PUT /v1/me/learning-state` | signed in |
-| Admin | `GET /v1/admin/stats` · `GET/POST /v1/admin/users` · `POST /v1/admin/users/bulk` · `GET/PATCH/DELETE /v1/admin/users/:id` · `POST …/:id/reset-password` · `POST …/:id/unlock` · `GET /v1/admin/audit` · `GET/PATCH /v1/admin/settings` | admin |
+| Admin | `GET /v1/admin/stats` · `GET/POST /v1/admin/users` · `POST /v1/admin/users/bulk` · `GET/PATCH/DELETE /v1/admin/users/:id` · `POST …/:id/reset-password` · `POST …/:id/unlock` · `GET /v1/admin/audit` · `GET/PATCH /v1/admin/settings` | staff, per permission (see [API reference](developers/api-reference.md)) |
 | AI | `POST /v1/tutor` · `POST /v1/quiz` · `POST /v1/identify` · `POST /v1/translate` | signed in, per-user quota |
 | Videos | `GET /v1/videos?q=` (cached 24 h) | anyone, IP-limited |
 
@@ -102,7 +108,8 @@ Until a temporary password is replaced (`mustChangePassword`), only `/v1/me/pass
 | Sessions | 256-bit random token in an HttpOnly, SameSite=Lax cookie (`__Host-` prefix and Secure over HTTPS); only SHA-256 stored; learners 7 d idle / 30 d max, admins 30 min idle / 8 h max; revoked on password change, reset, disable or role change |
 | Brute force | 5 failures lock the account for 15 min; auth IP rate limit; dummy hash for unknown users (no username enumeration by timing or message) |
 | CSRF | SameSite cookies + Fetch Metadata (`Sec-Fetch-Site`) + `Origin` check (or `PUBLIC_ORIGIN`) + JSON-only bodies on `/v1` |
-| Authorisation | `requireRole('admin')` on every admin route; services re-check (self-demotion, last-admin protection) |
+| Authorisation | Roles with granular permissions (ADR-0010): `requirePermission(...)` on every admin route; services enforce escalation rules (grant only what you hold, never your own role, `canManage` subset check, only super admins manage super admins, last-super-admin protection). Permissions are read live on every request |
+| Provider keys | Environment variables or the admin dashboard (ADR-0011): AES-256-GCM with `SETTINGS_ENCRYPTION_KEY`, provider name as AAD, only the last 4 characters ever returned; changes and tests audited without key material |
 | Cost / abuse | per-user daily AI quota (admin setting) + persistent global daily cap (`ai_usage`), per-IP limits, fixed model and token caps, moderation of tutor input and output, refund when a provider is unconfigured or out of credit |
 | Headers | helmet; strict CSP (`script-src 'self'`); only `/sims/*` may run inline script; `upgrade-insecure-requests` only when served over HTTPS (Safari would otherwise break plain-HTTP LAN servers) |
 | Secrets | server environment only; `.env*` git-ignored; blocking secret scan in pre-commit and CI |
@@ -110,7 +117,7 @@ Until a temporary password is replaced (`mustChangePassword`), only `/v1/me/pass
 
 ## 5. Data
 
-### Server (PostgreSQL schema, `backend/src/db/migrations/001_accounts.sql`)
+### Server (PostgreSQL schema, `backend/src/db/migrations/001_accounts.sql`, `002_roles_and_integrations.sql`)
 
 ```mermaid
 erDiagram
@@ -118,11 +125,12 @@ erDiagram
   users ||--o| learning_state : syncs
   users ||--o{ ai_usage : counts
   users ||--o{ audit_log : "actor/target (SET NULL)"
+  roles ||--o{ users : "role (FK)"
   users {
     uuid id PK
     text username UK
     text display_name
-    text role "admin | learner"
+    text role FK "roles.id"
     text status "active | disabled"
     text password_hash
     bool must_change_password
@@ -157,6 +165,21 @@ erDiagram
   app_settings {
     text key PK
     jsonb value
+  }
+  roles {
+    text id PK
+    text name UK
+    text description
+    jsonb permissions
+    bool system "admin, learner"
+  }
+  integrations {
+    text provider PK "openai | khaya | youtube"
+    text secret_ciphertext "v1:iv:tag:ct"
+    text secret_last4
+    bool enabled
+    jsonb options
+    text updated_by
   }
 ```
 

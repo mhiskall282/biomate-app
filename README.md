@@ -66,12 +66,14 @@ The original Android prototype is kept, frozen, in [`legacy/android-prototype/`]
 
 ### For administrators
 
-- Overview: accounts, active learners, AI use today.
+- **Roles and permissions:** create roles (account manager, support, auditor, your own) by ticking grouped permissions. Each person sees only the admin areas their role allows, and the server enforces it. Nobody can grant more than they hold ([ADR-0010](docs/adr/0010-roles-and-granular-permissions.md)).
+- **Integrations:** paste, test, switch off or remove the OpenAI, Khaya and YouTube API keys in the dashboard. Keys are encrypted at rest and never shown again ([ADR-0011](docs/adr/0011-provider-keys-in-admin-dashboard.md)).
+- Overview: accounts, staff, active learners, AI use today.
 - Add one user, or a whole class from a pasted list, with printable one-time passwords.
 - Search and filter users; rename; reset a password; unlock; disable or enable; change role; delete (typed confirmation).
 - Audit log of sign-ins, lockouts, password changes and every admin action.
 - Server settings: self-registration on or off, AI requests per learner per day, audit retention.
-- Safety: you can't remove or demote yourself or the last active administrator.
+- Safety: you can't edit your own role, demote or remove yourself, or remove the last active super administrator.
 
 When a feature can't work, the app says why: offline, not signed in, provider not configured, out of credit, or daily limit reached. It never shows fake content.
 
@@ -147,6 +149,7 @@ All settings are environment variables. The full annotated list is in [`backend/
 | `PUBLIC_ORIGIN` | The public `https://` origin, for the CSRF Origin check behind proxies |
 | `TRUST_PROXY=1` | Behind exactly one reverse proxy |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | AI features (default model `gpt-6-luna`) |
+| `SETTINGS_ENCRYPTION_KEY` | Encrypts API keys saved in Admin → Integrations (required in production) |
 | `KHAYA_API_KEY` | Translation (GhanaNLP Khaya) |
 | `YOUTUBE_API_KEY` | Video suggestions |
 | `DAILY_AI_REQUEST_LIMIT` | Server-wide daily cap on AI calls |
@@ -160,9 +163,11 @@ Never commit `.env`. The pre-commit hook and CI block secrets.
 1. **First admin:** `npm run create-admin -- <username>` on the server. This needs console access, so there is no web bootstrap to attack. For containers and CI, `BOOTSTRAP_ADMIN_USERNAME`/`BOOTSTRAP_ADMIN_PASSWORD` creates one admin, only while none exists, and forces a password change.
 2. **Sign in** at `/sign-in`. Temporary passwords must be replaced: at least 15 characters, and not a known breached password.
 3. **Add learners:** Admin → Users → Add a class. Paste `username, Display Name` lines and print the one-time password slips.
-4. **Day to day:** reset forgotten passwords, unlock, disable leavers, read the audit log, adjust Settings.
+4. **Add API keys:** Admin → Integrations. Paste each key, **Test this key**, **Save key**. Step by step: [docs/guides/admin/integrations.md](docs/guides/admin/integrations.md).
+5. **Staff:** Admin → Roles & permissions to review or create roles, then give staff their roles under Users.
+6. **Day to day:** reset forgotten passwords, unlock, disable leavers, read the audit log, adjust Settings.
 
-Step-by-step guide: [docs/runbooks/administration.md](docs/runbooks/administration.md).
+Guides for every audience: [docs/README.md](docs/README.md). Administrators: [docs/guides/admin/](docs/guides/admin/README.md). Operators: [docs/runbooks/administration.md](docs/runbooks/administration.md).
 
 ## API
 
@@ -173,16 +178,17 @@ Versioned under `/v1`. Errors always look like `{"error":{"code":"…","message"
 | System | `GET /health`, `GET /v1/system/status` |
 | Auth | `POST /v1/auth/login`, `POST /v1/auth/logout`, `POST /v1/auth/register`, `GET /v1/auth/session` |
 | Me | `GET`/`PATCH /v1/me`, `POST /v1/me/password`, `GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id`, `GET /v1/me/export`, `POST /v1/me/delete`, `PUT /v1/me/learning-state` |
-| Admin | `/v1/admin/stats`, `/users` (list, create), `/users/bulk`, `/users/:id` (get, update, delete), `/users/:id/reset-password`, `/users/:id/unlock`, `/audit`, `/settings` |
+| Admin (per-permission) | `/v1/admin/stats`, `/users` (list, create), `/users/bulk`, `/users/:id` (get, update, delete), `/users/:id/reset-password`, `/users/:id/unlock`, `/permissions`, `/roles` (CRUD), `/integrations` (list, update, remove key, test), `/audit`, `/settings` |
 | AI | `POST /v1/tutor`, `/v1/quiz`, `/v1/identify`, `/v1/translate`; `GET /v1/videos` |
 
-Details, guards and status codes: [docs/ARCHITECTURE.md §3](docs/ARCHITECTURE.md#endpoints).
+Full reference with permissions and status codes: [docs/developers/api-reference.md](docs/developers/api-reference.md).
 
 ## Security and privacy
 
 - **Passwords:** scrypt; 15+ characters; breached-password check (k-anonymity); temporary passphrases are changed at first sign-in.
 - **Sessions:** HttpOnly SameSite cookie holding a random token (only its hash is stored). Learner sessions last 7 days idle; admin sessions 30 minutes idle and 8 hours at most.
-- **Attack protection:** account lockout and IP rate limits; CSRF defence (SameSite, Fetch Metadata, Origin check); role checks on every admin route.
+- **Attack protection:** account lockout and IP rate limits; CSRF defence (SameSite, Fetch Metadata, Origin check); a permission check on every admin route, with escalation-safe role management.
+- **API keys:** server-side only; keys saved in the dashboard are encrypted with AES-256-GCM and never returned by the API.
 - **Browser hardening:** strict Content Security Policy; no third-party scripts, fonts or analytics.
 - **AI cost control:** fixed model and token caps, moderation, per-learner and server-wide daily limits.
 - **Data minimisation:** no email, phone, date of birth or location. Tutor questions, photos and translations are never stored.
@@ -194,7 +200,7 @@ Written for Ghana's Data Protection Act, 2012 (Act 843) and learners who are min
 ## Testing
 
 ```powershell
-cd backend; npm test                                        # 67 API and unit tests, in-memory PostgreSQL (PGlite)
+cd backend; npm test                                        # 85 API and unit tests, in-memory PostgreSQL (PGlite)
 cd web; npm run typecheck; npm run lint; npm test; npm run build   # strict TS, ESLint, 43 unit tests, production build
 cd web; $env:PW_CHANNEL='msedge'; npx playwright test       # journeys + axe accessibility, desktop and mobile
 cd web; $env:PW_ALL_BROWSERS='1'; npx playwright test --project=firefox --project=webkit-iphone   # cross-browser
@@ -253,6 +259,10 @@ Details: [docs/MVP_ROADMAP.md](docs/MVP_ROADMAP.md), [docs/WORKING_STATE.md](doc
 
 | Document | Contents |
 |---|---|
+| [docs/README.md](docs/README.md) | **Start here:** docs by audience (learners, administrators, operators, contributors) |
+| [docs/guides/](docs/guides/) | Learner guide; administrator guides (users, roles, integrations, settings) |
+| [docs/developers/](docs/developers/) | Maintainer's guide and API reference |
+| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Open-source contribution, vulnerability reporting, conduct |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design and diagrams |
 | [docs/PRIVACY.md](docs/PRIVACY.md) | Data inventory, Act 843, rights, retention, breach response |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records |

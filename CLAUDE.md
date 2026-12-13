@@ -12,6 +12,8 @@ Decision records:
 - `0007` (accounts)
 - `0008` (PostgreSQL/PGlite)
 - `0009` (3D)
+- `0010` (roles and granular permissions)
+- `0011` (provider keys in the admin dashboard, encrypted)
 
 ## Layout
 
@@ -23,19 +25,19 @@ Decision records:
 | `web/src/api/client.ts` | The only module that calls the backend (`/v1/*`, `/health`) |
 | `web/src/auth.tsx` | Session state, cached profile, sync scheduling, sign-out wipe |
 | `web/src/three/` | 3D engine, model builders, lazy routes (ADR-0009) |
-| `web/src/pages/`, `web/src/components/` | UI. `Account.tsx`: sign-in, register, account, privacy. `Admin.tsx`: admin console |
+| `web/src/pages/`, `web/src/components/` | UI. `Account.tsx`: sign-in, register, account, privacy. `pages/admin/*`: admin console (permission-gated tabs: overview, users, roles, integrations, audit, settings) |
 | `web/public/sims/` | 5 HTML lab simulations, `bridge.js`, vendored Chart.js |
 | `web/e2e/` | Playwright journeys. `fixtures.ts` stubs `/v1/*` and fails on console errors. `accounts.ts` has test-only accounts |
 | `backend/` | Node 20+ and Express API (ESM). The only path to OpenAI, Khaya, YouTube and HIBP. Also serves `web/dist` |
 | `backend/src/routes/v1/` | `index.js` (mounts, `/system/status`), `accounts.js` (`/auth`, `/me`, `/admin`), `ai.js` (`/tutor`, `/quiz`, `/identify`, `/translate`, `/videos`) |
-| `backend/src/http/middleware.js` | Session cookie, CSRF guard, `requireUser`, `requireRole`, `requirePasswordCurrent`, `aiQuota` |
-| `backend/src/services/` | Business rules: `auth`, `accounts`, `sync` (pure merge), `passwords`, `maintenance` |
-| `backend/src/repositories/` | All SQL: `users`, `sessions`, `misc` (audit, settings, learning, aiUsage) |
+| `backend/src/http/middleware.js` | Session cookie, CSRF guard, `requireUser`, `requireStaff`, `requirePermission`, `requirePasswordCurrent`, `aiQuota` |
+| `backend/src/services/` | Business rules: `auth`, `accounts`, `roles`, `permissions`, `integrations` (dashboard keys, hot reload, test connection), `sync` (pure merge), `passwords`, `maintenance` |
+| `backend/src/repositories/` | All SQL: `users`, `sessions`, `roles` (roles, integrations), `misc` (audit, settings, learning, aiUsage) |
 | `backend/src/db/` | `pg` or PGlite adapter, migration runner, `migrations/NNN_*.sql` |
 | `backend/src/providers/` | Provider adapters (`openai.js`, `khaya.js`, `youtube.js`, `http.js`) |
 | `backend/scripts/create-admin.js` | First administrator / admin recovery CLI |
 | `legacy/android-prototype/` | Frozen Kotlin/Compose prototype. Reference only; do not build or extend it |
-| `docs/` | Architecture, privacy, roadmap, testing, ADRs, features, runbooks |
+| `docs/` | Docs hub `README.md` by audience; `guides/` (learners, admins), `developers/` (maintainer's guide, API reference), architecture, privacy, ADRs, features, runbooks |
 
 ## Commands
 
@@ -67,15 +69,16 @@ Playwright builds nothing, so run `npm run build` first. Its `webServer` starts 
    - Never commit `.env*` files; `.env.example` is the exception. `backend/.env` holds the real OpenAI key.
    - Never print, echo, copy or log a key. Never open `backend/.env` or `backend/.env.txt` for reading (denied in `.claude/settings.json`).
    - Check secrets by variable name only.
+   - Keys saved in Admin → Integrations are AES-256-GCM encrypted with `SETTINGS_ENCRYPTION_KEY` and never returned by the API or logged.
 3. **Layering (backend).**
    - Routes handle HTTP only, services hold the rules, repositories hold all SQL, and providers are the only outbound code.
    - SQL is always parameterised.
    - Migrations are append-only (`002_…sql`); never edit an applied one.
 4. **Authentication and authorisation.**
    - Sessions are opaque random tokens in HttpOnly SameSite cookies; only their SHA-256 is stored.
-   - Every state-changing `/v1` request passes `csrfGuard`. Admin routes use `requireRole('admin')`.
+   - Every state-changing `/v1` request passes `csrfGuard`. Admin routes use `requirePermission('<permission>')` (catalogue in `services/permissions.js`). Escalation rules live in `services/roles.js` (`canAssign`, `canManage`) and `services/accounts.js`.
    - AI routes use `requireUser`, `requirePasswordCurrent` and `aiQuota`.
-   - Never weaken: the password policy (15+ characters), scrypt parameters, lockout, last-admin protection.
+   - Never weaken: the password policy (15+ characters), scrypt parameters, lockout, last-super-admin protection, and the RBAC escalation rules (grant only what you hold; never your own role).
 5. **Learner data.**
    - Guests: IndexedDB `biomate` (v2) and `biomate.settings.v1` only.
    - Signed in: the same, plus sync to `learning_state` via `PUT /v1/me/learning-state` (pure merge in `services/sync.js`, validated).

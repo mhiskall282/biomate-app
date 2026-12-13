@@ -7,7 +7,8 @@
 - All SQL in `backend/src/repositories/`, always with `$1` parameters. Escape `%`/`_` in `ILIKE` searches (see `users.list`).
 - Multi-step changes use `db.transaction(async (tx) => …)` and pass `tx` to repository calls (e.g. account deletion, bulk creation, sync's `SELECT … FOR UPDATE`).
 - Deleting a user must remove all their rows (FK `ON DELETE CASCADE`) and anonymise their audit entries. Keep `exportData` complete when adding personal data, and update `docs/PRIVACY.md`.
-- Never store plaintext passwords, session tokens or provider prompts/answers.
+- Never store plaintext passwords, session tokens, provider API keys (use `secretBox`) or provider prompts/answers.
+- `roles` (permissions as jsonb; `admin`/`learner` are `system`) and `integrations` (encrypted keys) come from migration 002. Starter roles are seeded by `rolesService.seedDefaults`, not SQL. The test reset truncates tables and deletes non-system roles.
 
 ## Device: IndexedDB (`web/src/data/db.ts`)
 

@@ -21,6 +21,9 @@ sudo git checkout <release-tag-or-commit>
 (cd web && sudo npm ci && sudo npm run build)
 (cd backend && sudo npm ci --omit=dev)
 sudo install -m 600 -o biomate -g biomate backend/.env.example backend/.env   # then edit the values
+# Required: SETTINGS_ENCRYPTION_KEY (encrypts API keys saved in Admin > Integrations). Generate:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+# Provider keys can then be added in the admin dashboard instead of .env.
 sudo chown -R biomate:biomate /opt/biomate
 ```
 

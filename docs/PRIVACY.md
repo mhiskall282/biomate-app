@@ -12,7 +12,7 @@ For operators of a BioMate server (a school, district or organisation). The lear
 
 | Data | Where | Purpose | Retention | Who can see it |
 |---|---|---|---|---|
-| Username, display name, role, status | `users` | sign-in, identification | until the account is deleted | the user; admins |
+| Username, display name, role, status | `users` | sign-in, identification | until the account is deleted | the user; staff with `users.view` |
 | Password hash (scrypt) | `users.password_hash` | sign-in | until changed or deleted | nobody (one-way) |
 | Lockout counters, last sign-in | `users` | security | until deleted | admins |
 | Consent timestamp, guardian-consent flag | `users` | lawful basis | until deleted | admins |
@@ -33,6 +33,10 @@ For operators of a BioMate server (a school, district or organisation). The lear
 | Khaya (GhanaNLP) | text to translate | per Khaya's terms |
 | YouTube Data API (Google) | topic name as a search query | no learner identifier |
 | Have I Been Pwned (Pwned Passwords) | first 5 hex characters of the SHA-1 of a new password (k-anonymity) | can be disabled with `PWNED_PASSWORD_CHECK=0` |
+
+API keys for these providers are configured by the server operator (environment) or by staff with the `integrations.manage` permission in the admin dashboard. Dashboard keys are encrypted at rest (AES-256-GCM) and never shown again or logged. The audit log records who changed or tested a key, and when.
+
+Staff access to personal data depends on their role's permissions (see [roles and permissions](guides/admin/roles-and-permissions.md)). Only roles with `users.view` see the user list and progress summaries; only `users.delete` can erase accounts; only `audit.view` sees the audit log.
 
 Data transfers abroad: OpenAI and Google process data outside Ghana. Record this in your processing register and in the notice if Act 843 requires it.
 

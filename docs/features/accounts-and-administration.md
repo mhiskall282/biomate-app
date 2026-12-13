@@ -32,4 +32,5 @@ See [ARCHITECTURE.md §3](../ARCHITECTURE.md#endpoints).
 
 - Backend: `backend/test/accounts.test.js` (HTTP journeys), `backend/test/units.test.js` (passwords, merge properties, migrations).
 - Web unit: `web/src/data/sync.test.ts` (IndexedDB v1→v2 migration, export/import, tombstones, class-list parsing).
-- E2E: `web/e2e/accounts.spec.ts`, `web/e2e/a11y.spec.ts`.
+- E2E: `web/e2e/accounts.spec.ts`, `web/e2e/roles.spec.ts`, `web/e2e/a11y.spec.ts`.
+- Roles, permissions and integrations: `backend/test/rbac.test.js`; specs in ADR-0010 and ADR-0011; admin guides in `docs/guides/admin/`.

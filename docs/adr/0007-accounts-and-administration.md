@@ -1,6 +1,6 @@
 # ADR-0007: Learner accounts, administration and server-side data
 
-Status: Accepted (owner request, 2026-12-13) · Supersedes: ADR-0004 · Date: 2026-12-13
+Status: Accepted (owner request, 2026-12-13) · Supersedes: ADR-0004 · Date: 2026-12-13 · The two fixed roles are extended by [ADR-0010](0010-roles-and-granular-permissions.md) (roles with granular permissions)
 
 ## Context
 The owner asked for authentication, account administration, user settings and data privacy run by an administrator, typically a school. The MVP had no accounts (ADR-0004), so progress was stuck on one device, and nobody could manage learners or bound AI cost per person. Most learners are minors, which raises the bar for privacy and security.

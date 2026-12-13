@@ -21,6 +21,10 @@ curl -s http://127.0.0.1:3000/health
 
 Managed databases (for example Amazon RDS) also offer automated snapshots and point-in-time recovery; enable them and test a restore.
 
+## The encryption key: back it up separately
+
+API keys saved in Admin → Integrations are encrypted with `SETTINGS_ENCRYPTION_KEY`, or with `DATA_DIR/settings-encryption.key` on a development PGlite install. Store a copy of it in your password manager or secret store, **not** next to the database backups. Without it, a restored database works, but each provider key has to be pasted again.
+
 ## Embedded PGlite (`DATA_DIR`)
 
 The data directory is a set of files. Copy it only while the service is stopped:

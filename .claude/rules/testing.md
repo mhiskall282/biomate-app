@@ -15,7 +15,7 @@
 - Check `expectNoHorizontalOverflow(page)` for new pages.
 - Never mark a test `.skip`/`.only` in a commit (CI sets `forbidOnly`). Never weaken an assertion to make it pass — find the bug.
 - Record real results (counts, failures) in `docs/TEST_RESULTS.md`; never claim an unrun check.
-- Backend: `makeApp()` in `test/helpers.js` gives a fresh database and, by default, a signed-in learner (`signedIn: false` for guests, `role: 'admin'` for admins). Test every new route for 401/403 as well as success.
+- Backend: `makeApp()` in `test/helpers.js` gives a fresh database and, by default, a signed-in learner (`signedIn: false` for guests, `role: 'admin'` for super admins, or any role id such as `account_manager`; `fetchImpl` stubs outbound calls for integration tests). Test every new route for 401/403 as well as success.
 - Accounts in e2e: the server starts with an in-memory database and a bootstrap admin; `e2e/global-setup.ts` sets its password. Use `createLearner()` and `signInViaApi()` from `e2e/accounts.ts`, with unique usernames (`uniqueName`), because projects run in parallel against one server. These are test-only values; never use real credentials.
 - `stubAi(page)` also stubs `/v1/auth/session` (a signed-in stub learner) and echoes sync, so AI journeys need no real account.
 - scrypt is deliberately slow (~0.5 s): give journeys that sign in several times a longer timeout instead of weakening the hash.

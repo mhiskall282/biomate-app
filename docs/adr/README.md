@@ -10,3 +10,5 @@
 | [0007](0007-accounts-and-administration.md) | Learner accounts, administration and server-side data (supersedes 0004) | Accepted |
 | [0008](0008-postgresql-with-pglite.md) | PostgreSQL via pg (production) / PGlite (dev, tests, single server) | Accepted |
 | [0009](0009-three-js-3d-models.md) | Interactive 3D with three.js | Accepted |
+| [0010](0010-roles-and-granular-permissions.md) | Roles with granular, escalation-safe permissions (extends 0007) | Accepted |
+| [0011](0011-provider-keys-in-admin-dashboard.md) | Provider API keys managed and encrypted in the admin dashboard | Accepted |

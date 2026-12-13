@@ -115,3 +115,22 @@ Defects found and fixed during this round: an endless session-check loop (unstab
 ### Not verified
 
 Live AI answers (no OpenAI credit), Khaya and YouTube (no keys), real phones, screen readers (TalkBack, VoiceOver).
+
+## 2026-12-13: v1.2 roles and permissions, integrations (Windows 10, Node 22, Edge)
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend API + units | `cd backend && npm test` | ✅ 85/85, including 18 RBAC and integrations tests (`test/rbac.test.js`) |
+| Web typecheck / lint | `npm run typecheck && npm run lint` | ✅ clean |
+| Web unit | `npm test` | ✅ 43/43 |
+| Web build | `npm run build` | ✅ 26 precache entries |
+| Playwright, Edge desktop + mobile, full suite | `PW_CHANNEL=msedge npx playwright test` | ⚠️ 91/92. The one failure was a test-isolation bug: the desktop and mobile projects changed the same server-wide YouTube integration at the same time. Fixed by giving each project its own provider |
+| Playwright after the fix | `PW_CHANNEL=msedge npx playwright test e2e/roles.spec.ts e2e/accounts.spec.ts` | ✅ 14/14 |
+| axe (in the full run) | `a11y.spec.ts`, now including `/admin/roles`, `/admin/roles/new`, `/admin/roles/account_manager`, `/admin/integrations` | ✅ no serious or critical violations |
+
+Earlier runs on the same day failed on 30-second test timeouts while scrypt hashing and 3D pages ran in parallel. The per-test budget is now 60 s (`playwright.config.ts`); no assertion was weakened. One admin-journey assertion waits 15 s for user creation, as the testing rules require.
+
+Not verified:
+- real OpenAI, Khaya or YouTube keys entered through the dashboard (the owner will do this; Test connection is covered with stubbed provider responses)
+- Firefox and WebKit for v1.2
+- the Khaya sign-up pages beyond `khaya.ai/pricing`
