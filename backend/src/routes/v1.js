@@ -8,7 +8,12 @@ const MAX_IMAGE_DATA_URL = 2_000_000; // ~1.5 MB of image bytes after base64
 
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
-export function createV1Router({ providers, aiGuard }) {
+const VIDEO_CACHE_MAX = 300;
+const VIDEO_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+export function createV1Router({ providers, aiGuard, videoGuard = [], now = Date.now }) {
+  // YouTube search costs 100 quota units per call; topic titles repeat, so cache by query.
+  const videoCache = new Map();
   const { openai, khaya, youtube } = providers;
   const router = express.Router();
 
@@ -36,9 +41,13 @@ export function createV1Router({ providers, aiGuard }) {
         mastery: oneOf(req.body, 'mastery', ['Low', 'Developing', 'Secure'], undefined),
         mode: oneOf(req.body, 'mode', ['tutor', 'explain_trial'], 'tutor'),
       };
-      await refuseIfFlagged(input.question);
+      await refuseIfFlagged([input.question, input.topicTitle, input.strand, input.simulation, input.simulationState].filter(Boolean).join('\n'));
       const { system, user } = tutorPrompt(input);
       const answer = await openai.chat({ system, user, maxTokens: 500 });
+      // Learners are minors: never show an answer the moderation model flags (fails closed).
+      if (await openai.isFlagged(answer)) {
+        throw new ApiError(502, 'answer_withheld', "BioMate couldn't give a suitable answer to that. Try rephrasing your question.");
+      }
       res.json({ answer });
     }),
   );
@@ -52,6 +61,7 @@ export function createV1Router({ providers, aiGuard }) {
       const subtopics = optionalStringList(req.body, 'subtopics', 10, 120);
       const count = Number.isInteger(req.body?.count) ? req.body.count : 5;
       if (count < 3 || count > 10) throw badRequest('"count" must be between 3 and 10.');
+      await refuseIfFlagged([topicTitle, ...subtopics].join('\n'));
       const { system, user } = quizPrompt({ topicTitle, subtopics, count });
       const quiz = await openai.chatJson({ system, user, maxTokens: 1500, schemaName: 'quiz', schema: QUIZ_SCHEMA });
       // Defensive: keep only questions that are actually gradable.
@@ -103,11 +113,19 @@ export function createV1Router({ providers, aiGuard }) {
 
   router.get(
     '/videos',
+    videoGuard,
     asyncRoute(async (req, res) => {
       if (!youtube.configured) throw notConfigured('videos');
-      const q = requiredString(req.query, 'q', 100);
+      const q = requiredString(req.query, 'q', 100).trim().toLowerCase();
+      let entry = videoCache.get(q);
+      if (!entry || now() - entry.at > VIDEO_CACHE_TTL_MS) {
+        entry = { at: now(), items: await youtube.search(`${q} biology`) };
+        videoCache.delete(q);
+        videoCache.set(q, entry);
+        if (videoCache.size > VIDEO_CACHE_MAX) videoCache.delete(videoCache.keys().next().value);
+      }
       res.set('Cache-Control', 'public, max-age=86400');
-      res.json({ items: await youtube.search(`${q} biology`) });
+      res.json({ items: entry.items });
     }),
   );
 

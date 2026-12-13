@@ -5,8 +5,11 @@ const BASE = 'https://api.openai.com/v1';
 
 export function createOpenAI({ apiKey, model, fetchImpl }) {
   const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
-  const post = (path, body) =>
-    fetchJson(`${BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }, { label: 'openai', fetchImpl });
+  // Per-call timeouts keep the slowest route (/v1/tutor: input moderation + chat +
+  // output moderation) under the browser's 45 s timeout even with one quick retry.
+  const TIMEOUTS = { moderation: 6_000, chat: 22_000 };
+  const post = (path, body, timeoutMs) =>
+    fetchJson(`${BASE}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }, { label: 'openai', fetchImpl, timeoutMs });
 
   function firstContent(res) {
     const content = res?.choices?.[0]?.message?.content;
@@ -27,7 +30,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
 
     /** Returns true when OpenAI's moderation model flags the text. */
     async isFlagged(text) {
-      const res = await post('/moderations', { model: 'omni-moderation-latest', input: text });
+      const res = await post('/moderations', { model: 'omni-moderation-latest', input: text }, TIMEOUTS.moderation);
       return Boolean(res?.results?.[0]?.flagged);
     },
 
@@ -40,7 +43,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-      });
+      }, TIMEOUTS.chat);
       return firstContent(res).trim();
     },
 
@@ -54,7 +57,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
           { role: 'system', content: system },
           { role: 'user', content: user },
         ],
-      });
+      }, TIMEOUTS.chat);
       return parseJson(firstContent(res));
     },
 
@@ -74,7 +77,7 @@ export function createOpenAI({ apiKey, model, fetchImpl }) {
             ],
           },
         ],
-      });
+      }, TIMEOUTS.chat);
       return parseJson(firstContent(res));
     },
   };

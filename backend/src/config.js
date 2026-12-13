@@ -17,6 +17,7 @@ export function loadConfig(env = process.env) {
     youtubeApiKey: env.YOUTUBE_API_KEY?.trim() || '',
     aiRequestsPer15MinPerIp: int(env.AI_REQUESTS_PER_15_MIN_PER_IP, 30),
     dailyAiRequestLimit: int(env.DAILY_AI_REQUEST_LIMIT, 2000),
+    videoRequestsPer15MinPerIp: int(env.VIDEO_REQUESTS_PER_15_MIN_PER_IP, 60),
     // Resolved to an absolute path: res.sendFile rejects relative paths.
     webDistDir: env.WEB_DIST_DIR?.trim() ? path.resolve(env.WEB_DIST_DIR.trim()) : '',
   };

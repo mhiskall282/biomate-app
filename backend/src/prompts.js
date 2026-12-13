@@ -17,6 +17,11 @@ const MASTERY_NOTES = {
   Secure: '',
 };
 
+/** Learner text cannot open or close the <learner_data> delimiters. */
+export function asData(text) {
+  return String(text ?? '').replace(/</g, '‹').replace(/>/g, '›');
+}
+
 export function tutorPrompt({ question, topicTitle, strand, simulation, simulationState, mastery, mode }) {
   const system = [
     BASE_PRINCIPLES,
@@ -29,15 +34,15 @@ export function tutorPrompt({ question, topicTitle, strand, simulation, simulati
     .join('\n\n');
 
   const data = [
-    strand && `Strand: ${strand}`,
-    topicTitle && `Topic: ${topicTitle}`,
-    simulation && `Simulation: ${simulation}`,
-    simulationState && `Simulation state: ${simulationState}`,
+    strand && `Strand: ${asData(strand)}`,
+    topicTitle && `Topic: ${asData(topicTitle)}`,
+    simulation && `Simulation: ${asData(simulation)}`,
+    simulationState && `Simulation state: ${asData(simulationState)}`,
   ]
     .filter(Boolean)
     .join('\n');
 
-  const user = `${data ? `<learner_data>\n${data}\n</learner_data>\n\n` : ''}Learner's question:\n<learner_data>${question}</learner_data>`;
+  const user = `${data ? `<learner_data>\n${data}\n</learner_data>\n\n` : ''}Learner's question:\n<learner_data>${asData(question)}</learner_data>`;
   return { system, user };
 }
 
@@ -70,7 +75,7 @@ export function quizPrompt({ topicTitle, subtopics, count }) {
 You write short assessments for Ghana SHS Biology. Write exactly ${count} questions that test understanding (not trivia) of the topic.
 Use "mcq" questions with exactly 4 options, and "true_false" questions with options ["True","False"].
 answerIndex is the 0-based index of the correct option. Each explanation is 1-2 sentences.`,
-    user: `<learner_data>Topic: ${topicTitle}${subtopics.length ? `\nSubtopics: ${subtopics.join('; ')}` : ''}</learner_data>`,
+    user: `<learner_data>Topic: ${asData(topicTitle)}${subtopics.length ? `\nSubtopics: ${asData(subtopics.join('; '))}` : ''}</learner_data>`,
   };
 }
 

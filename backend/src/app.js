@@ -36,7 +36,7 @@ const labsHelmet = helmet({
 function dailyCap(limit, now = () => new Date()) {
   let day = '';
   let count = 0;
-  return (_req, _res, next) => {
+  return (_req, res, next) => {
     const today = now().toISOString().slice(0, 10);
     if (today !== day) {
       day = today;
@@ -46,6 +46,11 @@ function dailyCap(limit, now = () => new Date()) {
       return next(new ApiError(429, 'daily_limit', 'BioMate has reached today\'s AI usage limit. Please try again tomorrow.'));
     }
     count++;
+    // Refund requests that never reached a provider (validation errors, not configured).
+    res.on('finish', () => {
+      const s = res.statusCode;
+      if (day === today && ((s >= 400 && s < 500 && s !== 429) || s === 503)) count = Math.max(0, count - 1);
+    });
     next();
   };
 }
@@ -85,10 +90,17 @@ export function createApp({ config, providers, log = console }) {
       next(new ApiError(429, 'rate_limited', 'You are asking very quickly. Please wait a few minutes and try again.')),
   });
   const aiGuard = [aiRateLimit, dailyCap(config.dailyAiRequestLimit)];
+  const videoGuard = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: config.videoRequestsPer15MinPerIp,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, _res, next) => next(new ApiError(429, 'rate_limited', 'Too many video searches. Please wait a few minutes.')),
+  });
 
   app.use('/v1/identify', express.json({ limit: '3mb' }));
   app.use('/v1', express.json({ limit: '64kb' }));
-  app.use('/v1', createV1Router({ providers, aiGuard }));
+  app.use('/v1', createV1Router({ providers, aiGuard, videoGuard }));
 
   if (config.webDistDir && fs.existsSync(path.join(config.webDistDir, 'index.html'))) {
     const dist = config.webDistDir;
