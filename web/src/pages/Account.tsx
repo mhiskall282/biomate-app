@@ -72,7 +72,7 @@ export function SignIn() {
     setBusy(true);
     try {
       const u = await signIn(username, password);
-      navigate(u.mustChangePassword ? '/account' : u.role === 'admin' ? '/admin' : '/', { replace: true });
+      navigate(u.mustChangePassword ? '/account' : u.isStaff ? '/admin' : '/', { replace: true });
     } catch (err) {
       setError(messageFor(err));
       setBusy(false);
@@ -345,12 +345,12 @@ export function Account() {
 
   return (
     <>
-      <PageHeader title="My account" subtitle={`Signed in as ${user.username}${user.role === 'admin' ? ' (administrator)' : ''}`} back={{ to: '/more', label: 'More' }} />
+      <PageHeader title="My account" subtitle={`Signed in as ${user.username}${user.isStaff ? ` (${user.roleName})` : ''}`} back={{ to: '/more', label: 'More' }} />
 
-      {user.role === 'admin' && (
+      {user.isStaff && (
         <Link className="card card-link" to="/admin">
           🛡️ <strong>Administration</strong>
-          <span className="muted">Manage accounts, settings and the audit log</span>
+          <span className="muted">The admin areas your role gives you</span>
         </Link>
       )}
 

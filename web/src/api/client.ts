@@ -28,7 +28,10 @@ export type ApiErrorCode =
   | 'ai_out_of_credit'
   | 'translation_out_of_credit'
   | 'videos_out_of_credit'
-  | 'unsupported_media_type';
+  | 'unsupported_media_type'
+  | 'role_in_use'
+  | 'role_exists'
+  | 'encryption_not_configured';
 
 export class ApiFailure extends Error {
   constructor(
@@ -146,7 +149,20 @@ const qs = (params: Record<string, string | number | undefined>) => {
   return s ? `?${s}` : '';
 };
 
-export type Role = 'admin' | 'learner';
+/** A role id: 'admin' (super administrator), 'learner', or a staff role created by an administrator. */
+export type Role = string;
+export type Permission =
+  | 'dashboard.view'
+  | 'users.view'
+  | 'users.create'
+  | 'users.edit'
+  | 'users.passwords'
+  | 'users.assign_roles'
+  | 'users.delete'
+  | 'roles.manage'
+  | 'audit.view'
+  | 'settings.manage'
+  | 'integrations.manage';
 export interface UserSettings {
   textSize?: 'normal' | 'large' | 'xlarge';
   highContrast?: boolean;
@@ -156,6 +172,9 @@ export interface User {
   username: string;
   displayName: string;
   role: Role;
+  roleName: string;
+  permissions: Permission[];
+  isStaff: boolean;
   status: 'active' | 'disabled';
   mustChangePassword: boolean;
   settings: UserSettings;
@@ -204,9 +223,44 @@ export interface UserDetail {
   aiRequestsToday: number;
 }
 export interface AdminStats {
-  users: { total: number; admins: number; learners: number; disabled: number; active7d: number };
+  users: { total: number; admins: number; staff: number; learners: number; disabled: number; active7d: number };
   aiRequestsToday: number;
   aiDailyLimitPerUser: number;
+}
+export interface RoleInfo {
+  id: Role;
+  name: string;
+  description: string;
+  permissions: Permission[];
+  system: boolean;
+  userCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface PermissionGroup {
+  id: string;
+  label: string;
+  permissions: { id: Permission; label: string }[];
+}
+export type ProviderId = 'openai' | 'khaya' | 'youtube';
+export interface Integration {
+  provider: ProviderId;
+  label: string;
+  powers: string;
+  envVar: string;
+  getKeyUrl: string;
+  enabled: boolean;
+  configured: boolean;
+  keySource: 'dashboard' | 'environment' | 'none';
+  dashboardKey: { last4: string; updatedAt: string; updatedBy: string | null } | null;
+  environmentKey: boolean;
+  decryptError: boolean;
+  options: { model?: string; defaultModel?: string };
+}
+export interface TestResult {
+  ok: boolean;
+  code: string;
+  message: string;
 }
 /** Learning state exchanged with PUT /v1/me/learning-state (see backend/src/services/sync.js). */
 export interface SyncState {
@@ -262,7 +316,22 @@ export const adminApi = {
     request<{ entries: AuditEntry[]; total: number; page: number; pageSize: number }>(`/v1/admin/audit${qs(params)}`),
   settings: () => request<{ settings: AdminSettings }>('/v1/admin/settings'),
   updateSettings: (body: Partial<AdminSettings>) => patch<{ settings: AdminSettings }>('/v1/admin/settings', body),
+  permissions: () => request<{ groups: PermissionGroup[] }>('/v1/admin/permissions'),
+  roles: () => request<{ roles: RoleInfo[]; assignable: Role[] }>('/v1/admin/roles'),
+  role: (id: string) => request<{ role: RoleInfo }>(`/v1/admin/roles/${encodeURIComponent(id)}`),
+  createRole: (body: { name: string; description?: string; permissions: Permission[] }) => post<{ role: RoleInfo }>('/v1/admin/roles', body),
+  updateRole: (id: string, body: { name?: string; description?: string; permissions?: Permission[] }) =>
+    patch<{ role: RoleInfo }>(`/v1/admin/roles/${encodeURIComponent(id)}`, body),
+  deleteRole: (id: string) => del(`/v1/admin/roles/${encodeURIComponent(id)}`),
+  integrations: () => request<{ encryptionAvailable: boolean; integrations: Integration[] }>('/v1/admin/integrations'),
+  updateIntegration: (provider: ProviderId, body: { apiKey?: string; enabled?: boolean; model?: string }) =>
+    patch<{ integration: Integration }>(`/v1/admin/integrations/${provider}`, body),
+  removeIntegrationKey: (provider: ProviderId) => request<{ integration: Integration }>(`/v1/admin/integrations/${provider}/key`, { method: 'DELETE' }),
+  testIntegration: (provider: ProviderId, apiKey?: string) =>
+    post<{ result: TestResult }>(`/v1/admin/integrations/${provider}/test`, apiKey === undefined ? {} : { apiKey }),
 };
+
+export const can = (user: User | null | undefined, permission: Permission) => Boolean(user?.permissions?.includes(permission));
 
 export const LANGUAGES = [
   { code: 'tw', label: 'Twi' },

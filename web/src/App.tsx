@@ -14,7 +14,7 @@ import { Welcome } from './pages/Welcome';
 import { useSettings } from './settings';
 import { useAuth } from './auth';
 import { Account, ForcedPasswordChange, Privacy, Register, SignIn } from './pages/Account';
-import { AdminAudit, AdminOverview, AdminSettingsPage, AdminUserDetail, AdminUsers } from './pages/Admin';
+import { AdminAudit, AdminIntegrations, AdminOverview, AdminRoleEditor, AdminRoles, AdminSettingsPage, AdminUserDetail, AdminUsers } from './pages/Admin';
 import { ModelDetailRoute, ModelsRoute } from './three/lazy';
 
 export function App() {
@@ -59,6 +59,10 @@ export function App() {
         <Route path="admin" element={<AdminOverview />} />
         <Route path="admin/users" element={<AdminUsers />} />
         <Route path="admin/users/:userId" element={<AdminUserDetail />} />
+        <Route path="admin/roles" element={<AdminRoles />} />
+        <Route path="admin/roles/new" element={<AdminRoleEditor />} />
+        <Route path="admin/roles/:roleId" element={<AdminRoleEditor />} />
+        <Route path="admin/integrations" element={<AdminIntegrations />} />
         <Route path="admin/audit" element={<AdminAudit />} />
         <Route path="admin/settings" element={<AdminSettingsPage />} />
         <Route path="*" element={<NotFound />} />

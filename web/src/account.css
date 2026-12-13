@@ -80,3 +80,16 @@ section.card > .btn { margin-right: 0.5rem; }
   .credentials tr { break-inside: avoid; }
   .credentials td { padding: 0.9rem 0.5rem; border-bottom: 1px dashed #000; }
 }
+
+/* Roles & permissions and Integrations (ADR-0010, ADR-0011) */
+.perm-groups { display: grid; gap: 0.6rem; }
+.perm-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.4rem 0.8rem 0.6rem; margin: 0; min-width: 0; }
+.perm-group-toggle { border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; margin-bottom: 0.2rem; }
+.perm-item { padding-left: 1.4rem; }
+.perm-item input:disabled + span { color: var(--muted); }
+.perm-summary { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0.4rem 0 0; }
+.perm-summary li { background: var(--green-100); border-radius: 999px; padding: 0.15rem 0.6rem; }
+.integration h2 { margin-bottom: 0.2rem; }
+.status-on strong { color: var(--green-900); }
+.status-off strong { color: var(--muted); }
+.notice-warn { background: var(--warn-bg); border-color: var(--danger); }

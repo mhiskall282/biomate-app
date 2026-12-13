@@ -19,8 +19,8 @@ export function More() {
             <Link className="card card-link" to="/sign-in">👤 <strong>Sign in</strong><span className="muted">Back up your progress and use AI help</span></Link>
           )}
         </li>
-        {user?.role === 'admin' && (
-          <li><Link className="card card-link" to="/admin">🛡️ <strong>Administration</strong><span className="muted">Users, audit log, server settings</span></Link></li>
+        {user?.isStaff && (
+          <li><Link className="card card-link" to="/admin">🛡️ <strong>Administration</strong><span className="muted">{user.roleName}: the admin areas your role gives you</span></Link></li>
         )}
         <li><Link className="card card-link" to="/models">🧊 <strong>3D models</strong><span className="muted">Explore cells, DNA and organs in 3D</span></Link></li>
         <li><Link className="card card-link" to="/trials">📋 <strong>My Trials</strong><span className="muted">Saved lab results and reports</span></Link></li>
