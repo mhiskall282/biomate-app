@@ -54,6 +54,10 @@ export function getDb(): Promise<IDBPDatabase<BioMateDB>> {
     blocked() {
       console.warn('BioMate storage upgrade is waiting for other open tabs to close.');
     },
+    // Another tab is deleting or upgrading the database: release our connection so it can proceed.
+    blocking() {
+      void closeDb();
+    },
   });
   return dbPromise;
 }

@@ -57,7 +57,8 @@ export function nextReview(existing: ReviewSchedule | undefined, topicId: string
   const score = clampScore(rawScore);
   const current = existing?.intervalDays ?? 1;
   let intervalDays: number;
-  if (score >= 90) intervalDays = Math.max(current * 2, 2);
+  // A stronger score must never be reviewed sooner than a weaker one: current*2+3 > current+3.
+  if (score >= 90) intervalDays = current * 2 + 3;
   else if (score >= 70) intervalDays = current + 3;
   else intervalDays = 1;
   intervalDays = Math.min(intervalDays, MAX_REVIEW_INTERVAL_DAYS);

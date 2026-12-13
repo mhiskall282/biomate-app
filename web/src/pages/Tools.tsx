@@ -123,7 +123,7 @@ export function Identify() {
           📷 Take or choose a photo
           <input type="file" accept="image/*" capture="environment" onChange={(e) => void onFile(e)} disabled={!online || loading} />
         </label>
-        <p className="muted small">Photos are sent to our server and OpenAI for identification and are not stored there. Don&apos;t photograph people.</p>
+        <p className="muted small">Your photo is sent to the BioMate server and to OpenAI to identify it. BioMate doesn&apos;t keep it; OpenAI may keep API data for a limited time for abuse monitoring. Don&apos;t photograph people.</p>
       </section>
       {preview && <img className="preview" src={preview} alt="Your specimen photo" />}
       {loading && <Spinner label="Identifying…" />}

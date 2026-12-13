@@ -17,7 +17,7 @@ test('topic → quiz → mastery, XP and review are recorded and shown', async (
   }
   await page.getByRole('button', { name: 'Submit answers' }).click();
   await expect(page.getByRole('heading', { name: 'You scored 100% (3/3)' })).toBeVisible();
-  await expect(page.getByText(/Mastery: Secure · \+20 XP · next review in 2 days/)).toBeVisible();
+  await expect(page.getByText(/Mastery: Secure · \+20 XP · next review in 5 days/)).toBeVisible();
   await expect(page.getByText(/Badge unlocked: Perfect Score/)).toBeVisible();
   await expect(page.getByText('Osmosis is the movement of water.')).toBeVisible();
 

@@ -30,7 +30,7 @@ Machine: Windows 10, Node 22.11.0, Microsoft Edge 159 (Playwright 1.66 `channel:
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit/API | `cd backend && npm test` | ✅ 26/26 pass |
+| Backend unit/API | `cd backend && npm test` | ✅ 34/34 pass (after review fixes) |
 | Backend prod deps | `npm audit` | ✅ 0 vulnerabilities |
 | Backend smoke (no keys) | `node src/server.js` + curl | ✅ `/health` → `features` all false; `/v1/tutor` → 503 `ai_not_configured` |
 | Web typecheck | `npm run typecheck` (app + node tsconfigs) | ✅ 0 errors |
@@ -63,3 +63,20 @@ Not verified (limitations):
 - Khaya endpoint and language codes (R-11).
 - A physical Android phone, iOS Safari, Firefox; screen readers (structure checked, not audited with NVDA/TalkBack).
 - CI on GitHub — the workflow has not run yet at the time of writing.
+
+### Independent code review (2026-12-13)
+A separate read-only reviewer found no high-severity issues (postMessage validation, XSS and CSP held up). Every medium and low finding was confirmed against the code and fixed, with tests:
+
+| Finding | Fix | Test |
+|---|---|---|
+| Higher quiz scores were reviewed sooner than lower ones | ≥90 → `current*2+3` days (always ≥ the 70–89 band) | ordering test in `logic.test.ts` |
+| "Delete all my data" could report success while blocked by another tab | `blocking()` closes connections; blocked → clear error; reset only after success | `store.test.ts`, `tools.spec` |
+| Server could outlast the 45 s client timeout; immediate 429 retry; body-read error → 500 | per-call timeouts (moderation 6 s, chat 22 s), retry only quick failures with `Retry-After` backoff, body read wrapped | `api.test.js` |
+| `/v1/videos` unlimited and uncached (YouTube quota) | per-IP limit (60/15 min) + 6 h in-memory cache of 300 queries | `api.test.js` |
+| `</learner_data>` could break out of the prompt delimiter; only `question` moderated; no output moderation | `<`/`>` neutralised in learner fields; all free text moderated (tutor and quiz); tutor answers moderated, failing closed | `api.test.js` |
+| Daily cap counted 400 and 503 responses | refunded on 4xx (except 429) and 503 | `api.test.js` |
+| `TRUST_PROXY` spoofing if port exposed | deploy runbook: proxy-only port | — (documentation) |
+| Photo privacy notice overstated | notice now says OpenAI may retain API data for abuse monitoring | — |
+| Streak not recorded for a PWA left open overnight | also recorded on `visibilitychange` | — (manual reasoning) |
+
+After the fixes: backend 34/34, web unit 21/21, lint 0, typecheck 0, Playwright 50/50 (Edge, desktop + mobile).

@@ -24,7 +24,7 @@ describe('store (IndexedDB)', () => {
     expect(out.xpGained).toBe(20);
     expect(out.newBadges.map((b) => b.id)).toContain('perfect_score');
     expect(await listProgress()).toHaveLength(1);
-    expect((await listReviews())[0]?.intervalDays).toBe(2);
+    expect((await listReviews())[0]?.intervalDays).toBe(5);
     expect((await getGameState()).quizzesCompleted).toBe(1);
   });
 

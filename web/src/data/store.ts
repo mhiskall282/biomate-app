@@ -138,7 +138,11 @@ export async function deleteAllData(): Promise<void> {
     const req = indexedDB.deleteDatabase(DB_NAME);
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
-    req.onblocked = () => resolve();
+    // Still blocked after other tabs were asked to close (db.ts `blocking`): report it, don't pretend.
+    req.onblocked = () => {
+      const timer = setTimeout(() => reject(new Error('blocked')), 3000);
+      req.addEventListener('success', () => clearTimeout(timer));
+    };
   });
   notify();
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Health } from '../api/client';
-import { EmptyState, PageHeader } from '../components/ui';
+import { EmptyState, ErrorBox, PageHeader } from '../components/ui';
 import { deleteAllData } from '../data/store';
 import { useSettings, type TextSize } from '../settings';
 
@@ -30,16 +30,27 @@ export function Settings() {
   const { settings, update, reset } = useSettings();
   const [health, setHealth] = useState<Health | 'unreachable'>();
   const [confirming, setConfirming] = useState(false);
-  const [deleted, setDeleted] = useState(false);
+  const [wiping, setWiping] = useState(false);
+  const [wipeError, setWipeError] = useState<string>();
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth('unreachable'));
   }, []);
 
   async function wipe() {
-    await deleteAllData();
-    setConfirming(false);
-    setDeleted(true);
+    setWipeError(undefined);
+    setWiping(true);
+    try {
+      await deleteAllData();
+      reset(); // returns to the Welcome screen; only after the data is really gone
+    } catch (err) {
+      setWiping(false);
+      setWipeError(
+        err instanceof Error && err.message === 'blocked'
+          ? 'BioMate is open in another tab or window. Close it, then try again.'
+          : "Couldn't delete your data. Please try again.",
+      );
+    }
   }
 
   const feature = (on: boolean | undefined) => (on ? '✅ available' : '❌ not available');
@@ -82,18 +93,16 @@ export function Settings() {
           Your progress, trials and settings are stored only on this device. Questions and photos you send for AI help are processed by the
           BioMate server and OpenAI to produce an answer.
         </p>
-        {deleted && <p className="success">All BioMate data on this device was deleted.</p>}
+        {wipeError && <ErrorBox message={wipeError} />}
         {confirming ? (
           <div className="actions">
             <button
               type="button"
               className="btn btn-danger"
-              onClick={() => {
-                void wipe();
-                reset();
-              }}
+              disabled={wiping}
+              onClick={() => void wipe()}
             >
-              Yes, delete everything
+              {wiping ? 'Deleting…' : 'Yes, delete everything'}
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)}>
               Cancel

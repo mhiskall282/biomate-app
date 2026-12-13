@@ -17,6 +17,8 @@ git checkout <release-tag-or-commit>
 export TRUST_PROXY=1 WEB_DIST_DIR=../web/dist PORT=3000
 cd backend && node src/server.js     # use systemd/PaaS process manager in production
 ```
+**Network:** with `TRUST_PROXY=1` the per-IP rate limit trusts one `X-Forwarded-For` hop. Port 3000 must therefore be reachable **only from the proxy** (bind to localhost or block it in UFW / the security group). Otherwise a client can spoof its IP and bypass rate limits.
+
 systemd sketch: `ExecStart=/usr/bin/node src/server.js`, `WorkingDirectory=/opt/biomate/backend`, `EnvironmentFile=/opt/biomate/backend/.env`, `User=biomate`, `Restart=on-failure`.
 
 ## Verify (smoke test)

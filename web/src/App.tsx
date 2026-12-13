@@ -17,7 +17,13 @@ export function App() {
   const { settings } = useSettings();
 
   useEffect(() => {
-    if (settings.onboarded) recordDailyActivityNow().catch((err: unknown) => console.error('Could not record daily activity', err));
+    if (!settings.onboarded) return;
+    const record = () => recordDailyActivityNow().catch((err: unknown) => console.error('Could not record daily activity', err));
+    void record();
+    // An installed PWA can stay open for days: count the new day when the learner comes back to it.
+    const onVisible = () => document.visibilityState === 'visible' && void record();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [settings.onboarded]);
 
   if (!settings.onboarded) return <Welcome />;

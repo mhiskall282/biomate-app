@@ -43,9 +43,18 @@ describe('mastery and progress', () => {
 
 describe('spaced review', () => {
   it('uses inclusive 90/70 boundaries (prototype bug fixed)', () => {
-    expect(nextReview(undefined, 't', 90, NOW).intervalDays).toBe(2);
+    expect(nextReview(undefined, 't', 90, NOW).intervalDays).toBe(5);
     expect(nextReview(undefined, 't', 70, NOW).intervalDays).toBe(4);
     expect(nextReview(undefined, 't', 69, NOW).intervalDays).toBe(1);
+    // Ordering: for any current interval, a higher band is never scheduled sooner.
+    for (const current of [1, 2, 4, 10, 30]) {
+      const prev = { topicId: 't', nextReviewAt: 0, intervalDays: current, lastScore: 80 };
+      const high = nextReview(prev, 't', 95, NOW).intervalDays;
+      const mid = nextReview(prev, 't', 75, NOW).intervalDays;
+      const low = nextReview(prev, 't', 40, NOW).intervalDays;
+      expect(high).toBeGreaterThanOrEqual(mid);
+      expect(mid).toBeGreaterThan(low);
+    }
   });
 
   it('doubles strong reviews, caps the interval and resets on poor reviews', () => {
