@@ -1,6 +1,6 @@
 # ADR-0003: Harden the existing Node/Express backend rather than rewriting it
 
-Status: Proposed — **owner decision requested** (Node vs Spring Boot) · Date: 2026-12-13
+Status: Accepted (owner approval 2026-12-13) · Date: 2026-12-13
 
 ## Context
 `backend-example/server.js` is 55 lines of Express with 3 dependencies and 0 audit findings, but no validation, rate limiting, tests or lockfile. The owner's primary stack is Java 21 / Spring Boot.

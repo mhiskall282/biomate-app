@@ -1,6 +1,6 @@
 # ADR-0005: Real Room migrations; remove destructive migration
 
-Status: Proposed · Date: 2026-12-13
+Status: Superseded by ADR-0006 · Date: 2026-12-13
 
 ## Context
 `fallbackToDestructiveMigration()` with `exportSchema = false` deletes all learner progress on any schema change.

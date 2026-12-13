@@ -1,6 +1,6 @@
 # ADR-0002: The backend is the only path to paid providers; no keys in the APK
 
-Status: Proposed · Date: 2026-12-13
+Status: Accepted (owner approval 2026-12-13) · Date: 2026-12-13
 
 ## Context
 Keys for OpenAI, Khaya and YouTube are compiled into `BuildConfig` and release builds are not minified. The optional proxy mode is broken (missing auth header). The target repo is public.

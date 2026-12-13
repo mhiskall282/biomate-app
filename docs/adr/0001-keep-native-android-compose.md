@@ -1,6 +1,6 @@
 # ADR-0001: Keep the native Android (Kotlin/Compose) client
 
-Status: Proposed · Date: 2026-12-13
+Status: Superseded by ADR-0006 · Date: 2026-12-13
 
 ## Context
 The prototype is ~8.1k lines of Kotlin/Compose plus ~4.8k lines of HTML labs. Layering (UI → ViewModel → Repository → Room/Retrofit) is sound. Problems found are configuration, security, reachability and testing — not the framework.

@@ -1,6 +1,6 @@
 # ADR-0004: No user accounts in the MVP; honest persisted role choice
 
-Status: Proposed — **owner decision requested** · Date: 2026-12-13
+Status: Accepted (owner approval 2026-12-13) · Date: 2026-12-13
 
 ## Context
 Current "Learner Login / Facilitator Login" sets an in-memory flag with no credentials. The only feature that needs identity is the live classroom, whose backend is in-memory and unauthenticated.
