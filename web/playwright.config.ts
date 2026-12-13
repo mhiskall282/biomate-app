@@ -20,7 +20,16 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel } },
     { name: 'mobile', use: { ...devices['Pixel 7'], channel } },
+    // Cross-browser runs (PW_ALL_BROWSERS=1): Firefox, and WebKit as the closest stand-in for iPhone Safari.
+    ...(process.env.PW_ALL_BROWSERS
+      ? [
+          { name: 'firefox', timeout: 120_000, use: { ...devices['Desktop Firefox'] } },
+          // Playwright's WebKit on Windows is much slower than Safari on a phone, hence the longer budget.
+          { name: 'webkit-iphone', timeout: 120_000, use: { ...devices['iPhone 14'] } },
+        ]
+      : []),
   ],
+  globalSetup: './e2e/global-setup.ts',
   webServer: {
     command: 'node ../backend/src/server.js',
     url: `http://localhost:${PORT}/health`,
@@ -34,6 +43,12 @@ export default defineConfig({
       YOUTUBE_API_KEY: '',
       AI_REQUESTS_PER_15_MIN_PER_IP: '10000',
       DAILY_AI_REQUEST_LIMIT: '100000',
+      AUTH_REQUESTS_PER_15_MIN_PER_IP: '100000',
+      // In-memory PostgreSQL (PGlite): every run starts empty and leaves nothing behind.
+      DATA_DIR: '',
+      PWNED_PASSWORD_CHECK: '0',
+      BOOTSTRAP_ADMIN_USERNAME: 'e2e-admin',
+      BOOTSTRAP_ADMIN_PASSWORD: 'e2e bootstrap only passphrase',
     },
   },
 });

@@ -8,6 +8,22 @@ export const QUIZ = {
   ],
 };
 
+export const STUB_USER = {
+  id: '00000000-0000-4000-8000-000000000001',
+  username: 'stub.learner',
+  displayName: 'Stub Learner',
+  role: 'learner',
+  status: 'active',
+  mustChangePassword: false,
+  settings: {},
+  guardianConsent: true,
+  consentAt: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  lastLoginAt: null,
+  lockedUntil: null,
+};
+
 /** Intercepts AI-backed endpoints so journeys are deterministic and need no provider keys. */
 export async function stubAi(page: Page) {
   const calls: { path: string; body: unknown }[] = [];
@@ -17,6 +33,11 @@ export async function stubAi(page: Page) {
     calls.push({ path: url.pathname, body });
     const json = (data: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
     switch (url.pathname) {
+      // AI needs an account (ADR-0007): present a signed-in learner whose sync simply echoes back.
+      case '/v1/auth/session':
+        return json({ user: STUB_USER });
+      case '/v1/me/learning-state':
+        return json({ state: (body as { state?: unknown } | null)?.state });
       case '/v1/tutor':
         return json({ answer: 'STUB ANSWER: Osmosis is the net movement of water through a partially permeable membrane.' });
       case '/v1/quiz':

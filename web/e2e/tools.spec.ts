@@ -1,11 +1,14 @@
+import { createLearner, signInViaApi } from './accounts';
 import { expect, onboard, stubAi, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await onboard(page);
 });
 
-test('tutor answers, offers retry on failure and blocks sending while offline', async ({ page, context, allowConsole }) => {
+test('tutor answers, offers retry on failure and blocks sending while offline', async ({ page, context, allowConsole, baseURL }) => {
   allowConsole(/503 \(Service Unavailable\)/);
+  const learner = await createLearner(baseURL!);
+  await signInViaApi(page, learner.username, learner.password);
   await page.goto('/tutor');
   // Real backend without a key → friendly 503 message.
   await page.getByLabel('Your question').fill('What is osmosis?');

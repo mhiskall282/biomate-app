@@ -1,3 +1,4 @@
+import { createLearner, signInViaApi } from './accounts';
 import { expect, onboard, QUIZ, stubAi, test } from './fixtures';
 
 test('topic → quiz → mastery, XP and review are recorded and shown', async ({ page }) => {
@@ -50,10 +51,12 @@ test('a wrong answer is marked and lowers mastery', async ({ page }) => {
   await expect(page.getByText(/You scored 0% last time/)).toBeVisible();
 });
 
-test('quiz shows a helpful error when AI is not configured, and can retry', async ({ page, allowConsole }) => {
+test('quiz shows a helpful error when AI is not configured, and can retry', async ({ page, allowConsole, baseURL }) => {
   allowConsole(/503 \(Service Unavailable\)/);
   await onboard(page);
-  await page.goto('/quiz/photosynthesis'); // real backend: no OpenAI key → 503
+  const learner = await createLearner(baseURL!);
+  await signInViaApi(page, learner.username, learner.password);
+  await page.goto('/quiz/photosynthesis'); // real backend, real session: no OpenAI key → 503
   await expect(page.getByRole('alert')).toContainText("AI help isn't switched on for this BioMate server yet.");
   await stubAi(page);
   await page.getByRole('button', { name: 'Try again' }).click();
