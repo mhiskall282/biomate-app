@@ -4,6 +4,7 @@ import { api, friendlyMessage, type Video } from '../api/client';
 import { AiPanel } from '../components/AiPanel';
 import { EmptyState, PageHeader, Spinner } from '../components/ui';
 import { SECTIONS, TOPICS, findTopic } from '../data/curriculum';
+import { modelsForTopic } from '../data/models';
 import { findLab } from '../data/labs';
 import { getProgress, listProgress } from '../data/store';
 import { useOnline, useStoreData } from '../hooks';
@@ -143,6 +144,11 @@ export function TopicDetail() {
               🧪 Open {lab.title} lab
             </Link>
           )}
+          {modelsForTopic(topic.id).map((m) => (
+            <Link key={m.id} className="btn btn-secondary" to={`/models/${m.id}`}>
+              🧊 View 3D model: {m.title}
+            </Link>
+          ))}
         </div>
       </section>
       <AiPanel

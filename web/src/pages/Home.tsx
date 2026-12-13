@@ -4,6 +4,7 @@ import { ErrorBox, PageHeader, Spinner } from '../components/ui';
 import { findTopic } from '../data/curriculum';
 import { getGameState, listProgress, listReviews } from '../data/store';
 import { useStoreData } from '../hooks';
+import { DnaHero } from '../three/lazy';
 import { BADGES, INITIAL_GAME_STATE, weeklyChallengeTopicId, type GameState } from '../logic/gamification';
 import { dueReviews, recommend, type ReviewSchedule, type TopicProgress } from '../logic/learning';
 
@@ -29,6 +30,12 @@ export function Home() {
   return (
     <>
       <PageHeader title="BioMate" subtitle="Ghana SHS Biology — learn, experiment, ask." />
+      <section className="hero3d">
+        <DnaHero />
+        <Link className="hero3d-link" to="/models">
+          🧊 Explore 3D models →
+        </Link>
+      </section>
       {loading && <Spinner />}
       {error && <ErrorBox message="Couldn't load your progress on this device." />}
 
@@ -96,6 +103,7 @@ export function Home() {
           <Link className="tile" to="/topics">📚 Topics</Link>
           <Link className="tile" to="/tutor">💬 Ask the tutor</Link>
           <Link className="tile" to="/glossary">📖 Glossary</Link>
+          <Link className="tile" to="/models">🧊 3D models</Link>
         </div>
       </section>
 

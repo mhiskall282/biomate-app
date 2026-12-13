@@ -5,6 +5,7 @@ import type { Lab } from '../data/labs';
 import { awardXp, saveTrial } from '../data/store';
 import { XP, type BadgeInfo } from '../logic/gamification';
 import { enzymeRate, foodWeb } from '../logic/models';
+import { Enzyme3D } from '../three/lazy';
 
 function Slider(props: { id: string; label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
   return (
@@ -75,6 +76,19 @@ export function EnzymeLab({ lab }: { lab: Lab }) {
 
   return (
     <>
+      <section className="card viewer3d-card">
+        <Enzyme3D
+          temperature={inputs.temperature}
+          ph={inputs.ph}
+          substrate={inputs.substrate}
+          denatured={result.denatured}
+          ratePercent={result.ratePercent}
+          label={`3D enzyme and substrate. ${result.denatured ? 'The active site is misshapen, so substrate molecules bounce off.' : `Substrate molecules bind the active site and leave as products; reaction rate ${result.ratePercent}%.`}`}
+        />
+        <p className="muted small">
+          🔵 enzyme · 🟠 substrate · 🟡 products. Watch the active site change shape as you heat it or change the pH. Simplified teaching model.
+        </p>
+      </section>
       <section className="card">
         <Slider id="temp" label="Temperature" unit="°C" value={inputs.temperature} min={0} max={80} onChange={(v) => set({ temperature: v })} />
         <Slider id="ph" label="pH" value={inputs.ph} min={0} max={14} step={0.5} onChange={(v) => set({ ph: v })} />
