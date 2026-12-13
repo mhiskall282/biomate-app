@@ -1,81 +1,114 @@
 # BioMate — agent guide
 
-BioMate is an offline-first Progressive Web App (PWA) for Ghana SHS Biology: 24 curriculum topics, 7 interactive labs, a glossary, an AI tutor, topic quizzes with mastery and spaced review, saved lab trials, translation into Ghanaian languages, and photo identification of specimens. Learners don't need an account, and their data stays on their device. Decision record: `docs/adr/0006-progressive-web-app.md`.
+BioMate is an offline-first Progressive Web App (PWA) for Ghana SHS Biology:
+- learning content: 24 curriculum topics, 7 interactive labs, 7 three.js 3D models, a glossary
+- AI features: a tutor, topic quizzes with mastery and spaced review, translation into Ghanaian languages, photo identification of specimens
+- accounts: optional; administered by the school, with sync and privacy controls
+
+Learning works without an account; AI features and backup need one.
+
+Decision records:
+- `docs/adr/0006-progressive-web-app.md` (PWA)
+- `0007` (accounts)
+- `0008` (PostgreSQL/PGlite)
+- `0009` (3D)
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `web/` | PWA: React 19, TypeScript (strict, `noUncheckedIndexedAccess`), Vite 6, vite-plugin-pwa (Workbox), react-router 7, idb |
-| `web/src/data/` | Curriculum, glossary, labs catalogue, IndexedDB (`db.ts`), data access (`store.ts`) |
-| `web/src/logic/` | Pure logic: mastery and review scheduling, gamification, quiz grading, enzyme and food-web models (unit-tested) |
+| `web/` | PWA: React 19, TypeScript (strict, `noUncheckedIndexedAccess`), Vite 6, vite-plugin-pwa (Workbox), react-router 7, idb, three |
+| `web/src/data/` | Curriculum, glossary, labs and models catalogues, IndexedDB (`db.ts`, v2), data access and sync export/import (`store.ts`) |
+| `web/src/logic/` | Pure logic: mastery, review scheduling, gamification, quiz grading, models (unit-tested) |
 | `web/src/api/client.ts` | The only module that calls the backend (`/v1/*`, `/health`) |
-| `web/src/pages/`, `web/src/components/` | UI |
+| `web/src/auth.tsx` | Session state, cached profile, sync scheduling, sign-out wipe |
+| `web/src/three/` | 3D engine, model builders, lazy routes (ADR-0009) |
+| `web/src/pages/`, `web/src/components/` | UI. `Account.tsx`: sign-in, register, account, privacy. `Admin.tsx`: admin console |
 | `web/public/sims/` | 5 HTML lab simulations, `bridge.js`, vendored Chart.js |
-| `web/e2e/` | Playwright journeys (`fixtures.ts` stubs `/v1/*` and fails on console errors) |
-| `backend/` | Node 20+ and Express API (ESM). The only path to OpenAI, Khaya and YouTube. Also serves `web/dist` |
+| `web/e2e/` | Playwright journeys. `fixtures.ts` stubs `/v1/*` and fails on console errors. `accounts.ts` has test-only accounts |
+| `backend/` | Node 20+ and Express API (ESM). The only path to OpenAI, Khaya, YouTube and HIBP. Also serves `web/dist` |
+| `backend/src/routes/v1/` | `index.js` (mounts, `/system/status`), `accounts.js` (`/auth`, `/me`, `/admin`), `ai.js` (`/tutor`, `/quiz`, `/identify`, `/translate`, `/videos`) |
+| `backend/src/http/middleware.js` | Session cookie, CSRF guard, `requireUser`, `requireRole`, `requirePasswordCurrent`, `aiQuota` |
+| `backend/src/services/` | Business rules: `auth`, `accounts`, `sync` (pure merge), `passwords`, `maintenance` |
+| `backend/src/repositories/` | All SQL: `users`, `sessions`, `misc` (audit, settings, learning, aiUsage) |
+| `backend/src/db/` | `pg` or PGlite adapter, migration runner, `migrations/NNN_*.sql` |
 | `backend/src/providers/` | Provider adapters (`openai.js`, `khaya.js`, `youtube.js`, `http.js`) |
-| `backend/src/routes/v1.js` | `/v1/tutor`, `/v1/quiz`, `/v1/identify`, `/v1/translate`, `/v1/videos` |
+| `backend/scripts/create-admin.js` | First administrator / admin recovery CLI |
 | `legacy/android-prototype/` | Frozen Kotlin/Compose prototype. Reference only; do not build or extend it |
-| `docs/` | Audits, architecture, roadmap, testing strategy, ADRs (`docs/adr/`), features, runbooks |
+| `docs/` | Architecture, privacy, roadmap, testing, ADRs, features, runbooks |
 
 ## Commands
 
-These are Bash commands. In PowerShell, set the environment variable first with `$env:PW_CHANNEL='msedge'`.
+These are Bash commands. In PowerShell, set environment variables first, for example `$env:PW_CHANNEL='msedge'`.
 
 ```bash
 # backend
-cd backend && npm ci && npm test            # node:test + supertest
-cd backend && npm start                     # serves API (+ web/dist if WEB_DIST_DIR set)
+cd backend && npm ci && npm test            # node:test + supertest on in-memory PGlite
+cd backend && npm start                     # API + web/dist; DATABASE_URL or DATA_DIR (default ./data)
+cd backend && npm run create-admin -- <username> ["Display Name"]   # prints a one-time password
 
 # web
 cd web && npm ci
-npm run typecheck                           # app + node tsconfigs
-npm run lint                                # eslint, react-hooks rules
-npm test                                    # vitest (node env, fake-indexeddb)
-npm run build                               # typecheck + vite build + service worker
-PW_CHANNEL=msedge npx playwright test       # local (installed Edge); CI uses Playwright chromium
+npm run typecheck && npm run lint && npm test && npm run build
+PW_CHANNEL=msedge npx playwright test       # desktop + mobile (Edge locally, Chromium in CI)
+PW_ALL_BROWSERS=1 npx playwright test --project=firefox --project=webkit-iphone   # cross-browser
 npm run dev                                 # Vite dev server, proxies /v1 and /health to :3000
 ```
 
-Playwright builds nothing, so run `npm run build` first. Its `webServer` starts `node ../backend/src/server.js` on port 4173 with `WEB_DIST_DIR=dist` and no provider keys.
+Playwright builds nothing, so run `npm run build` first. Its `webServer` starts `node ../backend/src/server.js` on port 4173 with `WEB_DIST_DIR=dist`, an in-memory database, no provider keys and a bootstrap admin (`e2e/global-setup.ts` sets its password).
 
 ## Architecture invariants (do not break)
 
-1. **The browser never calls an AI or data provider.** All OpenAI, Khaya and YouTube traffic goes through `backend/`. The server builds every provider request: a fixed model (`OPENAI_MODEL`, default `gpt-4o-mini`), fixed token caps and moderation on tutor input. Clients never choose the model, the prompt or the provider URL.
+1. **The browser never calls an AI or data provider.**
+   - All OpenAI, Khaya, YouTube and HIBP traffic goes through `backend/`.
+   - The server builds every provider request: a fixed model (`OPENAI_MODEL`, default `gpt-6-luna`), fixed `max_completion_tokens`, moderation of tutor input and output.
+   - Clients never choose the model, the prompt or the provider URL.
 2. **Secrets live only in the server environment.**
-   - Never commit `.env*` files; `.env.example` is the exception.
-   - `backend/.env.txt` contains a leaked real OpenAI key. **Never open, print, copy or commit it.** It is gitignored by `*.env.txt`.
-   - Check secrets by variable name only, never by value.
-3. **Learner data stays on the device.**
-   - Progress, reviews, trials, specimens and game state live in IndexedDB, in the `biomate` database.
-   - Settings live in localStorage under `biomate.settings.v1`.
-   - There is no server database and there are no accounts.
-4. **No fake functionality.**
+   - Never commit `.env*` files; `.env.example` is the exception. `backend/.env` holds the real OpenAI key.
+   - Never print, echo, copy or log a key. Never open `backend/.env` or `backend/.env.txt` for reading (denied in `.claude/settings.json`).
+   - Check secrets by variable name only.
+3. **Layering (backend).**
+   - Routes handle HTTP only, services hold the rules, repositories hold all SQL, and providers are the only outbound code.
+   - SQL is always parameterised.
+   - Migrations are append-only (`002_…sql`); never edit an applied one.
+4. **Authentication and authorisation.**
+   - Sessions are opaque random tokens in HttpOnly SameSite cookies; only their SHA-256 is stored.
+   - Every state-changing `/v1` request passes `csrfGuard`. Admin routes use `requireRole('admin')`.
+   - AI routes use `requireUser`, `requirePasswordCurrent` and `aiQuota`.
+   - Never weaken: the password policy (15+ characters), scrypt parameters, lockout, last-admin protection.
+5. **Learner data.**
+   - Guests: IndexedDB `biomate` (v2) and `biomate.settings.v1` only.
+   - Signed in: the same, plus sync to `learning_state` via `PUT /v1/me/learning-state` (pure merge in `services/sync.js`, validated).
+   - Sign-out wipes the device. Never store tokens in browser storage; the cached profile (`biomate.account.v1`) holds no secrets.
+   - Never send learner content to providers beyond what a feature needs, and never send names or usernames.
+6. **No fake functionality.**
    - No placeholder buttons and no "coming soon".
    - No hardcoded success messages.
    - No canned AI text when a call fails.
-5. **Error states are honest.**
-   - An unconfigured provider returns `503 {error:{code:"<feature>_not_configured"}}`, and the UI says so plainly (`friendlyMessage`).
-   - When the device is offline, features that need the network are disabled with a reason.
+7. **Error states are honest.**
+   - Unconfigured provider: `503 <feature>_not_configured`. Out of credit: `503 <feature>_out_of_credit`. Not signed in: `401 unauthenticated`.
+   - The UI explains each one (`friendlyMessage`, `SignInNotice`).
    - The error contract is always `{error:{code,message}}`.
-6. **Content Security Policy.**
+8. **Content Security Policy.**
    - The app shell uses a strict CSP: `script-src 'self'`, no inline script.
-   - Only `/sims/*` may use `'unsafe-inline'` (and `script-src-attr 'unsafe-inline'`).
-   - The only cross-origin resource allowed is YouTube thumbnail images (`img-src https://i.ytimg.com`); scripts, styles and fonts are same-origin, and Chart.js is vendored.
-7. **The lab bridge.**
+   - Only `/sims/*` may use `'unsafe-inline'`.
+   - `upgrade-insecure-requests` is sent only over HTTPS (Safari breaks plain-HTTP LAN servers otherwise).
+   - The only cross-origin resource is YouTube thumbnail images.
+9. **The lab bridge.**
    - Labs run in a same-origin iframe.
-   - `bridge.js` maps `BioMateInterface`/`Android` calls to `postMessage({source:'biomate-lab', method, args})`.
-   - The host replies with `{source:'biomate-host', type}`.
-   - Both sides validate `origin` and `source`.
-8. **Routes and static files must not collide.** SPA routes such as `/labs/:id` must not share a path prefix with static directories (`/sims/`). Workbox maps clean URLs, so a collision breaks offline use.
-9. **Offline first.** The service worker precaches the app shell, all labs and the curriculum, and uses `clientsClaim` and `skipWaiting`. Every new static asset must be matched by `workbox.globPatterns`.
+   - `bridge.js` and the host exchange `postMessage`, and both sides validate `origin` and `source`.
+10. **Routes and static files must not collide.**
+    - SPA routes (`/labs/:id`, `/models/:id`, `/admin/...`) must not share a prefix with static directories (`/sims/`).
+11. **Offline first.**
+    - The service worker precaches the shell, labs, curriculum and the 3D chunk (`clientsClaim`, `skipWaiting`).
+    - Every new static asset must match `workbox.globPatterns`.
 
 ## Definition of done
 
 See `docs/DEFINITION_OF_DONE.md`. At a minimum, for every change:
-- typecheck, lint, unit tests and build pass
-- Playwright passes on the desktop and mobile projects
+- backend tests, web typecheck, lint, unit tests and build pass
+- Playwright passes on desktop and mobile (and on Firefox/WebKit for releases)
+- the axe scan shows no serious or critical violations
 - the change was checked in a real browser
 - docs are updated (`docs/TEST_RESULTS.md`, an ADR if a decision changed)
 - results are recorded truthfully: never claim a check you did not run
@@ -83,20 +116,22 @@ See `docs/DEFINITION_OF_DONE.md`. At a minimum, for every change:
 ## Docs
 
 - `docs/ARCHITECTURE.md`
-- `docs/MVP_ROADMAP.md` (decisions D1–D8)
+- `docs/PRIVACY.md`
+- `docs/MVP_ROADMAP.md`
 - `docs/RISK_REGISTER.md`
 - `docs/TESTING_STRATEGY.md`
 - `docs/WORKING_STATE.md`
+- `docs/TEST_RESULTS.md`
 - `docs/adr/`: index in `README.md`; add a new ADR rather than editing an accepted one
 - `docs/features/`: one spec per feature
-- `docs/runbooks/`: deploy, rollback, key rotation
+- `docs/runbooks/`: deploy, administration, backup-restore, rollback, key rotation
 
 ## Git rules
 
 - **Commits:** use Conventional Commits (`feat(web): …`, `fix(backend): …`, `docs: …`, `test: …`, `chore: …`). Keep them atomic: one concern each. End each message with:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
 - **History:** never force-push, never rewrite pushed history, never use `git add -A` blindly. Leave the user's untracked `New folder/` alone.
-- **Blocking secret scan before every commit.** `scripts/secret-scan.sh --staged` runs from `.githooks/pre-commit`; enable it once per clone with `git config core.hooksPath .githooks`. CI runs `scripts/secret-scan.sh` over all tracked files. A hit aborts the commit: fix the cause, never bypass with `--no-verify`.
+- **Blocking secret scan before every commit.** `scripts/secret-scan.sh --staged` runs from `.githooks/pre-commit`; enable it once per clone with `git config core.hooksPath .githooks`. CI scans all tracked files. Never bypass with `--no-verify`.
 - **Push** only after the relevant checks pass. The remote is `github.com/mhiskall282/biomate-app` (public), so never put internal or employer material in it.
 
 ## More detail

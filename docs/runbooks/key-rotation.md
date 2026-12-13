@@ -1,12 +1,16 @@
-# Runbook — API key rotation
+# Runbook: API key rotation
 
-Use on schedule (every 90 days), on staff change, or immediately on suspected exposure.
+Use on a schedule (every 90 days), when staff change, or immediately on suspected exposure.
 
 1. **Create** a new key in the provider dashboard (OpenAI: a project key scoped to the BioMate project, with a monthly budget).
-2. **Install** it in the host secret store / `backend/.env` (never in git, chat, tickets or `web/`).
-3. **Restart** the backend and verify `curl https://<host>/health` shows the feature `true`, and one real `/v1/tutor` call succeeds.
-4. **Revoke** the old key in the dashboard. Confirm calls still succeed.
+2. **Install** it in the host secret store or `backend/.env` (never in git, chat, tickets or `web/`).
+3. **Restart** the backend. Check that `curl https://<host>/health` shows the feature as `true`, then sign in and ask the tutor one question.
+4. **Revoke** the old key in the dashboard and confirm calls still succeed.
 5. **Check** provider usage for unexpected spend during the exposure window.
 
-## Outstanding (D3)
-A real OpenAI project key was found in plain text in `backend/.env.txt` (gitignored, never committed). The owner must revoke it in the OpenAI dashboard, then delete the file locally. Until then, treat that key as compromised.
+## Current OpenAI key (2026-12-13)
+
+The key in the local `backend/.env.txt` was never committed or published (owner confirmation, 2026-12-13). With the owner's authorisation it was copied into the git-ignored `backend/.env` and is in use for development. Recommended:
+- delete the duplicate `backend/.env.txt`;
+- rotate the key before the first public deployment and give production its own project key with a budget limit;
+- the OpenAI account currently has **no credit** (`credit_balance_exhausted`). Add credit in the OpenAI dashboard for AI answers to work.

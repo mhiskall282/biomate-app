@@ -8,7 +8,7 @@ Read-only; use `git diff`, `git diff --cached`, `git log` and read files.
 Order findings by severity: security > correctness > reliability > maintainability > style. For each: file:line, what's wrong, why it matters, concrete fix.
 
 Always check:
-- Invariants in `CLAUDE.md` (provider access, secrets, on-device data, no fake functionality, honest errors, CSP, bridge validation, route/static collisions, precache).
+- Invariants in `CLAUDE.md` (provider access, secrets, learner data (device + validated sync), auth/CSRF/roles, backend layering, no fake functionality, honest errors, CSP, bridge validation, route/static collisions, precache).
 - React: no sync setState in effects, no impure render, stable `useStoreData` loaders, cancelled guards on async.
 - Storage: transactions for multi-store writes, versioned upgrades, `deleteAllData` completeness.
 - Tests: new behaviour covered; no `.only`/`.skip`; no weakened assertions.

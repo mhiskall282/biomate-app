@@ -8,7 +8,7 @@ Read-only; Bash only for non-mutating checks (`npm audit --omit=dev`, `git diff`
 Checklist (see `.claude/rules/security.md`):
 - Secret patterns in tracked files: `git grep -nE "sk-(proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}"` → must be empty.
 - No provider URLs or keys in `web/`.
-- Every `/v1/*` route behind `aiGuard`, validated, size-limited; errors don't leak internals.
+- Every `/v1/*` route validated and size-limited; AI routes signed-in + quota; admin routes role-checked; CSRF guard on state changes; sessions hashed, cookies HttpOnly/SameSite/Secure; password policy and lockout intact; errors don't leak internals.
 - CSP: app strict; `/sims/*` only exception; no new cross-origin sources.
 - postMessage handlers check origin + source.
 - No `dangerouslySetInnerHTML` with AI/user text.

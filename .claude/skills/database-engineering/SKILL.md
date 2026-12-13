@@ -1,6 +1,6 @@
 ---
 name: database-engineering
-description: Use when changing BioMate on-device storage — IndexedDB stores, indexes, upgrades, store.ts functions, data deletion or settings shape.
+description: Use when changing BioMate storage — PostgreSQL migrations and repositories, the sync merge, or on-device IndexedDB stores, upgrades, store.ts functions, data deletion or settings shape.
 ---
 # Database engineering (IndexedDB)
 

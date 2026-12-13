@@ -1,23 +1,37 @@
-# Working State
+# Working state
 
-Updated 2026-12-13.
+Updated 2026-12-13 (v1.1). Evidence: [TEST_RESULTS.md](TEST_RESULTS.md).
 
-## Works (verified, see TEST_RESULTS.md)
-- PWA: welcome, home dashboard (XP, streak, due reviews, recommendation, weekly challenge, badges), 24 topics with search, 7 labs, quizzes with mastery and spaced review, saved trials (explain, delete, print/PDF), glossary, settings (text size, contrast, feature status, delete all data), not-found page.
-- Offline after first visit: shell, topics, labs, glossary, progress, trials.
-- Backend v1 API with validation, rate limit, daily cap, CSP, 503 when unconfigured.
-- CI workflow, pre-commit secret scan, `.claude/` agents, rules and skills.
+## Works (verified by automated tests and/or in a browser)
+
+- **Learning (offline, no account needed):** 24 topics, 7 labs, 7 interactive 3D models and the live 3D enzyme, glossary, progress, mastery, spaced review, XP, streaks, badges, saved trials with print/PDF.
+- **Accounts:** sign-in, lockout, forced change of temporary passwords, role-based sessions, sign-out that wipes the device, optional self-registration with consent.
+- **Administration:** overview stats, user search and filters, add one user or a class with printable one-time passwords, rename, reset password, unlock, disable/enable, change role, delete, audit log, server settings. Last-admin protection.
+- **My account:** display name, password change (other devices signed out), settings saved to the account, device list with remote sign-out, data export, account deletion, privacy notice.
+- **Sync:** progress, reviews, trials, specimens and game state merge across devices (deterministic, tested).
+- **Backend:** `/v1` API in layers (routes → services → repositories), PostgreSQL schema with migrations, PGlite fallback, per-user AI quota and persistent global cap, retention purge, graceful shutdown, `/health` with DB readiness, `create-admin` CLI.
+- **Live integrations checked 2026-12-13:** OpenAI key valid, moderation works, chat reaches OpenAI and reports out-of-credit honestly; Have I Been Pwned check rejects a breached password.
+- **Browsers:** Chromium/Edge desktop and mobile, Firefox, WebKit (iPhone 14 profile). axe: no serious or critical violations on 18 pages.
 
 ## Needs owner action
-- **D3:** revoke and rotate the OpenAI key in `backend/.env.txt`, then delete that file.
-- **D8:** choose a host and set an OpenAI project budget; deploy with `docs/runbooks/deploy.md`.
-- Confirm Khaya subscription endpoint and language codes (R-11).
 
-## Partial / unverified
-- AI tutor, quiz generation, identify, translate and videos: built and tested against stubs; untested against live providers.
-- Real-device check (Android Chrome install, camera capture on Identify).
+1. **Add OpenAI credit** (the account has none). Without it, AI answers, quizzes and identification show "out of credit".
+2. **Khaya and YouTube keys** for translation and video suggestions (features return "not switched on" until then).
+3. **Rotate the OpenAI key before public launch**, delete `backend/.env.txt`, set a project budget.
+4. **Deploy** with PostgreSQL and HTTPS ([runbooks/deploy.md](runbooks/deploy.md)), create the first admin ([runbooks/administration.md](runbooks/administration.md)), schedule backups.
+5. **Privacy checklist** in [PRIVACY.md](PRIVACY.md) (controller named, guardian consent process).
+
+## Not verified
+
+- AI answer quality with `gpt-6-luna` (no credit to call it).
+- Khaya and YouTube live calls (no keys).
+- The real PostgreSQL (`pg`) path runs only in CI (`backend-postgres` job); no Postgres on the dev machine.
+- A real Android phone or iPhone (install to home screen, camera capture, performance on low-end devices).
+- Manual screen-reader testing (TalkBack, VoiceOver).
+- The built-in browser pane of the desktop app refuses to register the service worker. Edge, Firefox and WebKit register it (offline e2e passes).
 
 ## Next steps
-1. D3 + D8, deploy, run the production smoke test in `runbooks/deploy.md`.
-2. Check on one low-end Android phone (install to home screen, offline mode, camera).
-3. Post-MVP items in `MVP_ROADMAP.md`.
+
+1. Owner actions 1–5.
+2. One session on a low-end Android phone and an iPhone: sign in, quiz, labs, 3D models, offline, sign out.
+3. Post-MVP: teacher/class view of progress, password reset by email (needs email collection, so a privacy decision), PGlite→PostgreSQL migration tool, content review workflow for AI answers.

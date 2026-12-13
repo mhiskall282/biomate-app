@@ -9,8 +9,9 @@ description: Use before implementing any new BioMate feature or significant chan
 3. Impact:
    - UI: pages/components in `web/src/pages/`.
    - Data: IndexedDB store changes? (version bump in `web/src/data/db.ts`).
-   - API: new/changed `/v1/*` route? (contract in `backend/src/routes/v1.js`, client in `web/src/api/client.ts`).
-   - Cost/abuse: does it call a provider? Behind `aiGuard`, fixed caps.
+   - API: new/changed `/v1/*` route? (routes in `backend/src/routes/v1/`, client in `web/src/api/client.ts`; additive changes stay in v1, breaking ones need `/v2`).
+   - Cost/abuse: does it call a provider? Signed-in + `aiQuota`, fixed caps.
+   - Access and privacy: who may use it (guest / learner / admin)? Does it store new personal data (update `docs/PRIVACY.md`)?
    - Privacy: what leaves the device?
 4. Tests: unit (`src/logic`, `store.test.ts`, `backend/test`) + Playwright journey.
 5. Rollback: how to disable or revert.

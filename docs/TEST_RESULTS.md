@@ -80,3 +80,38 @@ A separate read-only reviewer found no high-severity issues (postMessage validat
 | Streak not recorded for a PWA left open overnight | also recorded on `visibilitychange` | — (manual reasoning) |
 
 After the fixes: backend 34/34, web unit 21/21, lint 0, typecheck 0, Playwright 50/50 (Edge, desktop + mobile).
+
+## 2026-12-13: v1.1 accounts, administration, privacy, PostgreSQL, 3D
+
+Machine: Windows 10, Node 22.11, Edge (Chromium), Playwright 1.66 with bundled Firefox and WebKit. All results below were observed.
+
+| Suite | Command | Result |
+|---|---|---|
+| Backend API + units (PGlite in memory) | `cd backend && npm test` | ✅ 67/67 |
+| Backend on real PostgreSQL 17 | CI job `backend-postgres` (run 49152801820) | ✅ 67/67 |
+| Backend dependencies | `npm audit --omit=dev` | ✅ 0 vulnerabilities |
+| Web typecheck / lint | `npm run typecheck`, `npm run lint` | ✅ clean |
+| Web unit (incl. IndexedDB v1→v2 upgrade, sync export/import) | `npm test` | ✅ 43/43 |
+| Web build | `npm run build` | ✅ precache 26 entries (~1.32 MB); expected chunk-size warning for three.js |
+| Web dependencies | `npm audit --omit=dev` | ✅ 0 vulnerabilities |
+| Playwright Edge desktop + mobile | `PW_CHANNEL=msedge npx playwright test` | ✅ 88/88 |
+| Playwright Firefox + WebKit (iPhone 14 profile) | `PW_ALL_BROWSERS=1 npx playwright test --project=firefox --project=webkit-iphone` | ✅ 88/88 (6.6 min) |
+| Accessibility (axe, 18 guest/account/admin pages) | `e2e/a11y.spec.ts` | ✅ no serious or critical violations in all four browser projects |
+| CI | GitHub Actions run 49152801820 | ✅ secret-scan, backend, backend-postgres, web |
+
+Defects found and fixed during this round: an endless session-check loop (unstable settings callbacks), 401 console noise for guests, contrast failures (class clash, faded locked badges), admin data fetched for guests, a server/client sync limit mismatch, and **WebKit unable to load anything over plain HTTP** because of `upgrade-insecure-requests` (now sent only over HTTPS; regression test).
+
+### Live checks (built-in browser, server with the real `.env`, in-memory database)
+
+| Check | Result |
+|---|---|
+| `/health` with the OpenAI key | ✅ `ai: true` |
+| Bootstrap admin, forced password change | ✅ |
+| Breached-password check (live HIBP range API) | ✅ rejected a known breached password |
+| Tutor → OpenAI | ⚠️ the request reached OpenAI: 429 `credit_balance_exhausted`. The UI showed the honest "run out of credit" message and the quota was refunded (AI requests today = 0). Answers not verified |
+| 3D animal cell | ✅ rendered |
+| Service worker in the built-in pane | ❌ pane refuses registration (`sw.js` served 200); offline e2e passes in Edge, Firefox and WebKit |
+
+### Not verified
+
+Live AI answers (no OpenAI credit), Khaya and YouTube (no keys), real phones, screen readers (TalkBack, VoiceOver).
