@@ -1,20 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type Health } from '../api/client';
+import { api, meApi, type Health } from '../api/client';
+import { useAuth } from '../auth';
 import { EmptyState, ErrorBox, PageHeader } from '../components/ui';
 import { deleteAllData } from '../data/store';
 import { useSettings, type TextSize } from '../settings';
 
 export function More() {
+  const { user } = useAuth();
   return (
     <>
       <PageHeader title="More" />
       <ul className="cards">
+        <li>
+          {user ? (
+            <Link className="card card-link" to="/account">👤 <strong>My account</strong><span className="muted">{user.displayName} · backup, password, your data</span></Link>
+          ) : (
+            <Link className="card card-link" to="/sign-in">👤 <strong>Sign in</strong><span className="muted">Back up your progress and use AI help</span></Link>
+          )}
+        </li>
+        {user?.role === 'admin' && (
+          <li><Link className="card card-link" to="/admin">🛡️ <strong>Administration</strong><span className="muted">Users, audit log, server settings</span></Link></li>
+        )}
+        <li><Link className="card card-link" to="/models">🧊 <strong>3D models</strong><span className="muted">Explore cells, DNA and organs in 3D</span></Link></li>
         <li><Link className="card card-link" to="/trials">📋 <strong>My Trials</strong><span className="muted">Saved lab results and reports</span></Link></li>
-        <li><Link className="card card-link" to="/translate">🗣️ <strong>Translate</strong><span className="muted">Twi, Fante, Ewe, Ga, Dagbani, Gurene</span></Link></li>
+        <li><Link className="card card-link" to="/translate">🗣️ <strong>Translate</strong><span className="muted">Twi, Fante, Ewe, Ga, Dagbani, Gurene, Kusaal</span></Link></li>
         <li><Link className="card card-link" to="/identify">📷 <strong>Identify a specimen</strong><span className="muted">Photo identification with AI</span></Link></li>
         <li><Link className="card card-link" to="/glossary">📖 <strong>Glossary</strong><span className="muted">Offline biology terms</span></Link></li>
         <li><Link className="card card-link" to="/settings">⚙️ <strong>Settings</strong><span className="muted">Text size, contrast, your data</span></Link></li>
+        <li><Link className="card card-link" to="/privacy">🔒 <strong>Privacy</strong><span className="muted">What BioMate stores and your rights</span></Link></li>
       </ul>
     </>
   );
@@ -27,7 +41,18 @@ const SIZES: { value: TextSize; label: string }[] = [
 ];
 
 export function Settings() {
-  const { settings, update, reset } = useSettings();
+  const { settings, update: updateLocal, reset } = useSettings();
+  const { user, setUser, signOut } = useAuth();
+  // Signed-in learners keep text size and contrast on their account too (best effort; local always applies).
+  const update = (patch: Partial<typeof settings>) => {
+    updateLocal(patch);
+    if (!user) return;
+    const accountPatch = { ...(patch.textSize ? { textSize: patch.textSize } : {}), ...(patch.highContrast !== undefined ? { highContrast: patch.highContrast } : {}) };
+    meApi
+      .update({ settings: accountPatch })
+      .then((r) => setUser(r.user))
+      .catch((err: unknown) => console.warn('Could not save settings to account', err instanceof Error ? err.message : err));
+  };
   const [health, setHealth] = useState<Health | 'unreachable'>();
   const [confirming, setConfirming] = useState(false);
   const [wiping, setWiping] = useState(false);
@@ -41,8 +66,12 @@ export function Settings() {
     setWipeError(undefined);
     setWiping(true);
     try {
-      await deleteAllData();
-      reset(); // returns to the Welcome screen; only after the data is really gone
+      if (user) {
+        await signOut(); // ends the session and wipes the device; the account keeps its backup
+      } else {
+        await deleteAllData();
+        reset(); // returns to the Welcome screen; only after the data is really gone
+      }
     } catch (err) {
       setWiping(false);
       setWipeError(
@@ -90,8 +119,11 @@ export function Settings() {
       <section className="card">
         <h2>Your data</h2>
         <p className="muted">
-          Your progress, trials and settings are stored only on this device. Questions and photos you send for AI help are processed by the
-          BioMate server and OpenAI to produce an answer.
+          {user
+            ? 'Your progress is stored on this device and backed up to your account. Signing out removes it from this device.'
+            : 'Your progress, trials and settings are stored only on this device.'}{' '}
+          Questions and photos you send for AI help are processed by the BioMate server and OpenAI to produce an answer. See the{' '}
+          <Link to="/privacy">privacy notice</Link>.
         </p>
         {wipeError && <ErrorBox message={wipeError} />}
         {confirming ? (
@@ -110,11 +142,11 @@ export function Settings() {
           </div>
         ) : (
           <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
-            Delete all my data
+            {user ? 'Sign out and remove data from this device' : 'Delete all my data'}
           </button>
         )}
       </section>
-      <p className="muted small">BioMate {import.meta.env.VITE_APP_VERSION ?? '1.0.0'}</p>
+      <p className="muted small">BioMate {import.meta.env.VITE_APP_VERSION ?? '1.1.0'}</p>
     </>
   );
 }

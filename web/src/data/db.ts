@@ -4,6 +4,8 @@ import type { ReviewSchedule, TopicProgress } from '../logic/learning';
 
 export interface Trial {
   id?: number;
+  /** Stable id across devices (sync); added in schema v2. */
+  uid: string;
   labId: string;
   labTitle: string;
   setup: string;
@@ -15,6 +17,7 @@ export interface Trial {
 
 export interface Specimen {
   id?: number;
+  uid: string;
   commonName: string;
   scientificName: string;
   confidencePercent: number;
@@ -28,10 +31,16 @@ interface BioMateDB extends DBSchema {
   trials: { key: number; value: Trial; indexes: { byCreatedAt: number } };
   specimens: { key: number; value: Specimen; indexes: { byCreatedAt: number } };
   game: { key: 'state'; value: GameState };
+  /** v2: uids of trials/specimens deleted on this device, so a sync doesn't bring them back. */
+  meta: { key: 'tombstones'; value: string[] };
+}
+
+export function newUid(): string {
+  return crypto.randomUUID().replace(/-/g, '');
 }
 
 export const DB_NAME = 'biomate';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 export const MAX_SPECIMENS = 50;
 
 let dbPromise: Promise<IDBPDatabase<BioMateDB>> | undefined;
@@ -42,13 +51,24 @@ let dbPromise: Promise<IDBPDatabase<BioMateDB>> | undefined;
  */
 export function getDb(): Promise<IDBPDatabase<BioMateDB>> {
   dbPromise ??= openDB<BioMateDB>(DB_NAME, DB_VERSION, {
-    upgrade(db, oldVersion) {
+    async upgrade(db, oldVersion, _newVersion, tx) {
       if (oldVersion < 1) {
         db.createObjectStore('progress', { keyPath: 'topicId' });
         db.createObjectStore('reviews', { keyPath: 'topicId' }).createIndex('byNextReview', 'nextReviewAt');
         db.createObjectStore('trials', { keyPath: 'id', autoIncrement: true }).createIndex('byCreatedAt', 'createdAt');
         db.createObjectStore('specimens', { keyPath: 'id', autoIncrement: true }).createIndex('byCreatedAt', 'createdAt');
         db.createObjectStore('game');
+      }
+      if (oldVersion < 2) {
+        // Accounts and sync (ADR-0007): give existing records a stable uid; keep all data.
+        db.createObjectStore('meta');
+        for (const name of ['trials', 'specimens'] as const) {
+          let cursor = await tx.objectStore(name).openCursor();
+          while (cursor) {
+            if (!cursor.value.uid) await cursor.update({ ...cursor.value, uid: newUid() });
+            cursor = await cursor.continue();
+          }
+        }
       }
     },
     blocked() {

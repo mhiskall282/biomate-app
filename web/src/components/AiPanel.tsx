@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { api, friendlyMessage, type TutorRequest } from '../api/client';
 import { speak, speechSupported, useOnline } from '../hooks';
 import { ErrorBox, Spinner } from './ui';
+import { useAuth } from '../auth';
+import { SignInNotice } from './SignInNotice';
 
 interface Props {
   title?: string;
@@ -15,6 +17,8 @@ interface Props {
 /** One reusable "ask BioMate about this" box for topics and labs. */
 export function AiPanel({ title = 'Ask BioMate', context, getSimulationState, presets = [] }: Props) {
   const online = useOnline();
+  const { user } = useAuth();
+  const ready = online && user !== null;
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<string>();
   const [error, setError] = useState<string>();
@@ -46,10 +50,11 @@ export function AiPanel({ title = 'Ask BioMate', context, getSimulationState, pr
     <section className="card ai-panel" aria-label={title}>
       <h2>🤖 {title}</h2>
       {!online && <p className="muted">AI help needs an internet connection.</p>}
+      <SignInNotice />
       {presets.length > 0 && (
         <div className="chips">
           {presets.map((p) => (
-            <button key={p} type="button" className="chip" disabled={!online || loading} onClick={() => void ask(p)}>
+            <button key={p} type="button" className="chip" disabled={!ready || loading} onClick={() => void ask(p)}>
               {p}
             </button>
           ))}
@@ -66,7 +71,7 @@ export function AiPanel({ title = 'Ask BioMate', context, getSimulationState, pr
           placeholder="Type a biology question…"
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <button type="submit" className="btn" disabled={!online || loading || !question.trim()}>
+        <button type="submit" className="btn" disabled={!ready || loading || !question.trim()}>
           Ask
         </button>
       </form>

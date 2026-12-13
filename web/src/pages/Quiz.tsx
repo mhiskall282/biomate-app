@@ -5,6 +5,8 @@ import { BadgeToast, EmptyState, ErrorBox, PageHeader, Spinner } from '../compon
 import { findTopic } from '../data/curriculum';
 import { recordQuizResult, type QuizOutcome } from '../data/store';
 import { gradeQuiz, type QuizGrade, type QuizQuestion } from '../logic/quiz';
+import { useAuth } from '../auth';
+import { SignInNotice } from '../components/SignInNotice';
 
 export function Quiz() {
   const { topicId } = useParams();
@@ -17,9 +19,12 @@ export function Quiz() {
   const [saveError, setSaveError] = useState<string>();
 
   const [attempt, setAttempt] = useState(0);
+  const { user } = useAuth();
+  const signedIn = Boolean(user);
 
   useEffect(() => {
-    if (!topic) return;
+    // Quizzes are written by the AI, which needs an account; guests see the sign-in notice instead.
+    if (!topic || !signedIn) return;
     let cancelled = false;
     api
       .quiz(topic.title, topic.subtopics)
@@ -28,7 +33,7 @@ export function Quiz() {
     return () => {
       cancelled = true;
     };
-  }, [topic, attempt]);
+  }, [topic, attempt, signedIn]);
 
   function load() {
     setQuestions(undefined);
@@ -63,7 +68,13 @@ export function Quiz() {
   return (
     <>
       <PageHeader title={`Quiz: ${topic.title}`} back={{ to: `/topics/${topic.id}`, label: 'Topic' }} />
-      {!questions && !loadError && <Spinner label="Writing your quiz…" />}
+      <SignInNotice feature="AI quizzes" />
+      {user === null && (
+        <p className="muted">
+          Meanwhile, revise with the <Link to={`/topics/${topic.id}`}>topic notes</Link> and labs.
+        </p>
+      )}
+      {signedIn && !questions && !loadError && <Spinner label="Writing your quiz…" />}
       {loadError && <ErrorBox message={loadError} onRetry={load} />}
       {questions && (
         <ol className="quiz">

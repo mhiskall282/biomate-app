@@ -12,9 +12,14 @@ import { Trials } from './pages/Trials';
 import { Tutor } from './pages/Tutor';
 import { Welcome } from './pages/Welcome';
 import { useSettings } from './settings';
+import { useAuth } from './auth';
+import { Account, ForcedPasswordChange, Privacy, Register, SignIn } from './pages/Account';
+import { AdminAudit, AdminOverview, AdminSettingsPage, AdminUserDetail, AdminUsers } from './pages/Admin';
+import { ModelDetailRoute, ModelsRoute } from './three/lazy';
 
 export function App() {
   const { settings } = useSettings();
+  const { user } = useAuth();
 
   useEffect(() => {
     if (!settings.onboarded) return;
@@ -27,6 +32,7 @@ export function App() {
   }, [settings.onboarded]);
 
   if (!settings.onboarded) return <Welcome />;
+  if (user?.mustChangePassword) return <ForcedPasswordChange />;
 
   return (
     <Routes>
@@ -44,6 +50,17 @@ export function App() {
         <Route path="identify" element={<Identify />} />
         <Route path="glossary" element={<Glossary />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="models" element={<ModelsRoute />} />
+        <Route path="models/:modelId" element={<ModelDetailRoute />} />
+        <Route path="sign-in" element={<SignIn />} />
+        <Route path="register" element={<Register />} />
+        <Route path="account" element={<Account />} />
+        <Route path="privacy" element={<Privacy />} />
+        <Route path="admin" element={<AdminOverview />} />
+        <Route path="admin/users" element={<AdminUsers />} />
+        <Route path="admin/users/:userId" element={<AdminUserDetail />} />
+        <Route path="admin/audit" element={<AdminAudit />} />
+        <Route path="admin/settings" element={<AdminSettingsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

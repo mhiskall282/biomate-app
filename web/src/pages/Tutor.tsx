@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, friendlyMessage } from '../api/client';
 import { ErrorBox, PageHeader, Spinner } from '../components/ui';
 import { speak, speechSupported, useOnline } from '../hooks';
+import { useAuth } from '../auth';
+import { SignInNotice } from '../components/SignInNotice';
 
 interface Turn {
   role: 'learner' | 'tutor';
@@ -12,6 +14,8 @@ const STARTERS = ['What is the difference between osmosis and diffusion?', 'How 
 
 export function Tutor() {
   const online = useOnline();
+  const { user } = useAuth();
+  const ready = online && user !== null;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -50,10 +54,11 @@ export function Tutor() {
     <>
       <PageHeader title="AI Tutor" subtitle="Ask any SHS biology question." />
       {!online && <ErrorBox message="You're offline. The tutor needs an internet connection." />}
+      <SignInNotice feature="the AI tutor" />
       {turns.length === 0 && (
         <div className="chips">
           {STARTERS.map((s) => (
-            <button key={s} type="button" className="chip" disabled={!online} onClick={() => void ask(s)}>
+            <button key={s} type="button" className="chip" disabled={!ready} onClick={() => void ask(s)}>
               {s}
             </button>
           ))}
@@ -80,7 +85,7 @@ export function Tutor() {
           Your question
         </label>
         <input id="tutor-q" value={question} maxLength={2000} placeholder="Type your question…" onChange={(e) => setQuestion(e.target.value)} />
-        <button type="submit" className="btn" disabled={!online || loading || !question.trim()}>
+        <button type="submit" className="btn" disabled={!ready || loading || !question.trim()}>
           Send
         </button>
       </form>

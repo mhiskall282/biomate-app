@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type TextSize = 'normal' | 'large' | 'xlarge';
 
@@ -43,14 +43,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.contrast = settings.highContrast ? 'high' : 'normal';
   }, [settings]);
 
-  const value = useMemo<Ctx>(
-    () => ({
-      settings,
-      update: (patch) => setSettings((s) => ({ ...s, ...patch })),
-      reset: () => setSettings(DEFAULTS),
-    }),
-    [settings],
-  );
+  // Stable actions: consumers (e.g. the auth provider) can depend on them without re-running effects
+  // every time a setting changes. A patch that changes nothing keeps the same state object.
+  const update = useCallback((patch: Partial<Settings>) => {
+    setSettings((s) => {
+      const next = { ...s, ...patch };
+      return (Object.keys(next) as (keyof Settings)[]).every((k) => next[k] === s[k]) ? s : next;
+    });
+  }, []);
+  const reset = useCallback(() => setSettings(DEFAULTS), []);
+  const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

@@ -5,9 +5,13 @@ import type { Specimen as SavedSpecimen } from '../data/db';
 import { searchGlossary } from '../data/glossary';
 import { listSpecimens, saveSpecimen } from '../data/store';
 import { useOnline, useStoreData } from '../hooks';
+import { useAuth } from '../auth';
+import { SignInNotice } from '../components/SignInNotice';
 
 export function Translate() {
   const online = useOnline();
+  const { user } = useAuth();
+  const ready = online && user !== null;
   const [text, setText] = useState('');
   const [language, setLanguage] = useState<string>(LANGUAGES[0].code);
   const [result, setResult] = useState<string>();
@@ -32,6 +36,7 @@ export function Translate() {
   return (
     <>
       <PageHeader title="Translate" subtitle="English to Ghanaian languages (GhanaNLP Khaya)." back={{ to: '/more', label: 'More' }} />
+      <SignInNotice feature="translation" />
       {!online && <ErrorBox message="You're offline. Translation needs an internet connection." />}
       <form className="card form" onSubmit={(e) => void onSubmit(e)}>
         <label htmlFor="tr-text">English text</label>
@@ -44,7 +49,7 @@ export function Translate() {
             </option>
           ))}
         </select>
-        <button type="submit" className="btn" disabled={!online || loading || !text.trim()}>
+        <button type="submit" className="btn" disabled={!ready || loading || !text.trim()}>
           Translate
         </button>
       </form>
@@ -77,6 +82,8 @@ const noSpecimens: SavedSpecimen[] = [];
 
 export function Identify() {
   const online = useOnline();
+  const { user } = useAuth();
+  const ready = online && user !== null;
   const [preview, setPreview] = useState<string>();
   const [result, setResult] = useState<Specimen>();
   const [error, setError] = useState<string>();
@@ -117,11 +124,12 @@ export function Identify() {
   return (
     <>
       <PageHeader title="Identify a specimen" subtitle="Photograph a leaf, insect or slide." back={{ to: '/more', label: 'More' }} />
+      <SignInNotice feature="specimen identification" />
       {!online && <ErrorBox message="You're offline. Identification needs an internet connection." />}
       <section className="card">
         <label className="btn file-btn">
           📷 Take or choose a photo
-          <input type="file" accept="image/*" capture="environment" onChange={(e) => void onFile(e)} disabled={!online || loading} />
+          <input type="file" accept="image/*" capture="environment" onChange={(e) => void onFile(e)} disabled={!ready || loading} />
         </label>
         <p className="muted small">Your photo is sent to the BioMate server and to OpenAI to identify it. BioMate doesn&apos;t keep it; OpenAI may keep API data for a limited time for abuse monitoring. Don&apos;t photograph people.</p>
       </section>

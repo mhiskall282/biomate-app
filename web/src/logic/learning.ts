@@ -19,6 +19,8 @@ export interface ReviewSchedule {
   nextReviewAt: number;
   intervalDays: number;
   lastScore: number;
+  /** When this schedule last changed (epoch ms); used to merge devices when syncing. */
+  updatedAt?: number;
 }
 
 export const MAX_REVIEW_INTERVAL_DAYS = 60;
