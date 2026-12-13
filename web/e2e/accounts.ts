@@ -23,9 +23,17 @@ export async function adminContext(baseURL: string): Promise<APIRequestContext> 
 
 /** Creates a learner and sets a known password (skipping the forced change) via the API. */
 export async function createLearner(baseURL: string, password = 'learner e2e passphrase ok'): Promise<{ username: string; password: string }> {
+  return createUser(baseURL, { password });
+}
+
+/** Creates a user with any role and a known password, via the API. */
+export async function createUser(
+  baseURL: string,
+  { role = 'learner', password = 'learner e2e passphrase ok' }: { role?: string; password?: string } = {},
+): Promise<{ username: string; password: string }> {
   const admin = await adminContext(baseURL);
-  const username = uniqueName('l');
-  const created = await admin.post('/v1/admin/users', { data: { username, displayName: `Learner ${username.slice(-4)}` } });
+  const username = uniqueName(role === 'learner' ? 'l' : 's');
+  const created = await admin.post('/v1/admin/users', { data: { username, displayName: `User ${username.slice(-4)}`, role } });
   if (!created.ok()) throw new Error(`create learner failed: ${created.status()} ${await created.text()}`);
   const { temporaryPassword } = (await created.json()) as { temporaryPassword: string };
   await admin.dispose();

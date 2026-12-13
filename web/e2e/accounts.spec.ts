@@ -18,7 +18,7 @@ test('guests can learn but are asked to sign in for AI features; admin pages are
   await page.goto('/quiz/photosynthesis');
   await expect(page.getByRole('note')).toContainText('Sign in to use AI quizzes.');
   await page.goto('/admin/users');
-  await expect(page.getByText('Administrators only.')).toBeVisible();
+  await expect(page.getByText('Please sign in.')).toBeVisible();
   await page.goto('/privacy');
   await expect(page.getByRole('heading', { name: 'Your rights' })).toBeVisible();
   await expect(page.getByText(/Data Protection Act, 2012 \(Act 843\)/)).toBeVisible();
@@ -42,7 +42,7 @@ test('an administrator creates a learner, who must choose a new password at firs
   await page.getByLabel('Password', { exact: true }).fill(E2E_ADMIN.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Administration', level: 1 })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Administrators', { exact: true })).toBeVisible();
+  await expect(page.getByText('Staff', { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   // Create a learner; the temporary password is shown once.
@@ -53,7 +53,7 @@ test('an administrator creates a learner, who must choose a new password at firs
   await page.getByLabel('Display name').fill('Kofi Mensah');
   await page.getByRole('button', { name: 'Create user' }).click();
   const creds = page.getByRole('region', { name: 'Temporary passwords: shown once' });
-  await expect(creds).toBeVisible();
+  await expect(creds).toBeVisible({ timeout: 15_000 });
   const temporary = (await creds.locator('tbody tr td').nth(2).innerText()).trim();
   expect(temporary).toMatch(/^[a-z]+(-[a-z]+){3}-\d{2}$/);
   await page.getByRole('button', { name: "I've recorded them" }).click();

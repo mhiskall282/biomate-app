@@ -5,7 +5,7 @@ import { E2E_ADMIN, signInViaApi } from './accounts';
 import { expect, onboard, test } from './fixtures';
 
 const GUEST_PAGES = ['/', '/topics', '/topics/photosynthesis', '/labs', '/labs/enzyme', '/tutor', '/more', '/settings', '/glossary', '/trials', '/models', '/sign-in', '/privacy'];
-const ADMIN_PAGES = ['/account', '/admin', '/admin/users', '/admin/audit', '/admin/settings'];
+const ADMIN_PAGES = ['/account', '/admin', '/admin/users', '/admin/roles', '/admin/roles/new', '/admin/roles/account_manager', '/admin/integrations', '/admin/audit', '/admin/settings'];
 
 async function scan(page: import('@playwright/test').Page, path: string) {
   await page.goto(path);

@@ -7,6 +7,9 @@ const channel = process.env.PW_CHANNEL || undefined;
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // One shared server hashes passwords with scrypt (~0.5 s each, by design) while other workers drive
+  // 3D and lab pages; on modest machines 30 s per test is too tight. A time budget, not a weaker assertion.
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : 3,
